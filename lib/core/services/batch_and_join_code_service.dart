@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:test_nest/core/services/fee_service.dart';
+import 'package:test_nest/feature/membership/models/quota_status.dart';
+import 'package:test_nest/feature/membership/repositories/membership_repository.dart';
+import 'package:test_nest/feature/membership/services/quota_validation_service.dart';
 import 'package:test_nest/feature/domain/teacher/data/models/teacher_data_model.dart';
 import 'package:test_nest/model/batch_model.dart';
 import 'package:test_nest/model/join_code_model.dart';
@@ -865,6 +868,20 @@ class BatchAndJoinCodeService {
   static Future<void> approveJoinRequest({
     required JoinRequestModel request,
   }) async {
+    final effectiveOrgId =
+        (request.orgId != null && request.orgId!.trim().isNotEmpty)
+        ? request.orgId!.trim()
+        : request.teacherId.trim();
+    final quotaResult = await QuotaValidationService(
+      repository: MembershipRepository(firestore: _db),
+    ).canActivateStudent(effectiveOrgId, studentUid: request.studentUid);
+    if (!quotaResult.allowed) {
+      throw MembershipQuotaException(
+        quotaResult.reason ?? 'Student membership limit reached.',
+        isExpired: quotaResult.isExpired,
+      );
+    }
+
     final teacherRef = _db.collection('user').doc(request.teacherId);
     final batchRef = teacherRef.collection('batches').doc(request.batchId);
     final reqRef = _db.collection('joinRequests').doc(request.id);

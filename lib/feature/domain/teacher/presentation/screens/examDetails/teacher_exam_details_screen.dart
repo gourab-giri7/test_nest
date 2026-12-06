@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
+import 'package:test_nest/core/utils/custom_snackbar.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/feature/membership/services/quota_validation_service.dart';
 import 'package:intl/intl.dart';
 import 'package:test_nest/feature/domain/teacher/data/models/student_model.dart';
 import 'package:test_nest/feature/domain/teacher/data/models/teacher_data_model.dart';
@@ -472,6 +474,24 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                 icon: const Icon(Icons.rocket_launch_rounded, size: 18),
                 label: const Text('Publish Draft Exam'),
                 onPressed: () async {
+                  final quotaOrgId = (e.orgId ??
+                          widget.exam.orgId ??
+                          context.read<ActiveTenantContext>().activeOrgId)
+                      .trim();
+                  final quotaResult = await QuotaValidationService()
+                      .canPublishExam(quotaOrgId, existingExamId: e.examId);
+                  if (!quotaResult.allowed) {
+                    if (context.mounted) {
+                      CustomSnackbar.showError(
+                        context: context,
+                        title: 'Exam Limit Reached',
+                        message: quotaResult.reason ??
+                            'Monthly exam limit reached. Please upgrade your membership plan.',
+                      );
+                    }
+                    return;
+                  }
+
                   final draftPayload = {
                     'is_draft': false,
                     'published_at': FieldValue.serverTimestamp(),

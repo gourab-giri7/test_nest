@@ -12,6 +12,7 @@ import 'package:test_nest/firebase_options.dart';
 
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/feature/membership/controllers/membership_controller.dart';
 
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 
@@ -203,6 +204,10 @@ Future<void> main() async {
 
         ChangeNotifierProvider<Publishexamcontroller>(
           create: (_) => Publishexamcontroller(),
+        ),
+
+        ChangeNotifierProvider<MembershipController>(
+          create: (_) => MembershipController(),
         ),
       ],
       child: const MyApp(),

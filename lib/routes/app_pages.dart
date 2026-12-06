@@ -23,6 +23,8 @@ import 'package:test_nest/feature/domain/organization/presentation/screens/owner
 import 'package:test_nest/feature/domain/organization/presentation/screens/owner_teacher_salaries_screen.dart';
 import 'package:test_nest/model/organization_model.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/performance_overview_screen.dart';
+import 'package:test_nest/feature/membership/screens/membership_payment_screen.dart';
+import 'package:test_nest/feature/membership/screens/membership_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/attendance/student_attendance_history_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/attendance/student_attendance_qr_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/notices/student_notice_detail_screen.dart';
@@ -711,6 +713,16 @@ class AppPages {
     GetPage(
       name: AppRoutes.performanceAnalytics,
       page: () => const PerformanceOverviewScreen(),
+    ),
+
+    // Membership & Manual UPI Payment
+    GetPage(
+      name: AppRoutes.membership,
+      page: () => const MembershipScreen(),
+    ),
+    GetPage(
+      name: AppRoutes.membershipPayment,
+      page: () => const MembershipPaymentScreen(),
     ),
   ];
 }

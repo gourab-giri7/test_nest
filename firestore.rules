@@ -19,6 +19,24 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isPlatformAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.platformAdmin == true ||
+        request.auth.token.superAdmin == true ||
+        (exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.isActive == true)
+      );
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.superAdmin == true ||
+        (exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.isActive == true &&
+         get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role == 'super_admin')
+      );
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -151,8 +169,9 @@ service cloud.firestore {
     // Student Join Requests Collection
     // -------------------------------------------------------------------------
     match /joinRequests/{requestId} {
-      // Student can read their own requests; target teacher can read requests to their batches
+      // Student can read their own requests; target teacher or platform admin can read
       allow read: if isAuthenticated() && (
+        isPlatformAdmin() ||
         resource.data.student_uid == request.auth.uid ||
         resource.data.teacher_id == request.auth.uid
       );
@@ -212,13 +231,15 @@ service cloud.firestore {
     match /organizations/{orgId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isOrgAdmin(orgId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'createdAt']);
+      allow update: if isPlatformAdmin() || (
+        isOrgAdmin(orgId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'createdAt'])
+      );
       allow delete: if isOrgAdmin(orgId);
 
       // Members subcollection
       match /members/{memberUid} {
-        allow read: if isOrgMember(orgId) || (isAuthenticated() && memberUid == request.auth.uid);
+        allow read: if isPlatformAdmin() || isOrgMember(orgId) || (isAuthenticated() && memberUid == request.auth.uid);
         // Only Org Admins can add members directly;
         // OR the Org Owner can initialize their own admin membership;
         // OR an invited teacher can join as 'teacher' with an accepted invitation in the transaction
@@ -240,14 +261,14 @@ service cloud.firestore {
              get(/databases/$(database)/documents/organizations/$(orgId)/invitations/$(request.resource.data.inviteCode)).data.teacherEmail.lower() == request.auth.token.email.lower())
           )
         );
-        allow update: if isOrgAdmin(orgId) &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'joinedAt']);
+        allow update: if isPlatformAdmin() || (isOrgAdmin(orgId) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'joinedAt']));
         allow delete: if isOrgAdmin(orgId) || (isAuthenticated() && memberUid == request.auth.uid);
       }
 
       // Student join requests to organization
       match /joinRequests/{requestId} {
-        allow read: if isOrgAdmin(orgId) || (
+        allow read: if isPlatformAdmin() || isOrgAdmin(orgId) || (
           isAuthenticated() && (
             resource.data.student_uid == request.auth.uid ||
             requestId == request.auth.uid
@@ -318,7 +339,7 @@ service cloud.firestore {
 
         // Batch students subcollection (Canonical student enrollment)
         match /students/{studentUid} {
-          allow read: if isOrgAdmin(orgId) ||
+          allow read: if isPlatformAdmin() || isOrgAdmin(orgId) ||
             (isOrgTeacher(orgId) && isTeacherAssignedToBatch(orgId, batchId)) ||
             (isAuthenticated() && (
               studentUid == request.auth.uid ||
@@ -331,33 +352,33 @@ service cloud.firestore {
 
       // Students subcollection under organization
       match /students/{studentId} {
-        allow read: if isOrgTeacher(orgId) || (
+        allow read: if isPlatformAdmin() || isOrgTeacher(orgId) || (
           isAuthenticated() && (
             resource.data.auth_uid == request.auth.uid ||
             resource.data.id == request.auth.uid ||
             studentId == request.auth.uid
           )
         );
-        allow write: if isOrgTeacher(orgId);
+        allow write: if isOrgTeacher(orgId) || isPlatformAdmin();
       }
 
       // Exams subcollection under organization (Phase 2 & Phase 5 Performance Intelligence)
       match /exams/{examId} {
-        allow read: if isOrgAdmin(orgId) || isOrgMember(orgId) || isOrgStudent(orgId);
+        allow read: if isPlatformAdmin() || isOrgAdmin(orgId) || isOrgMember(orgId) || isOrgStudent(orgId);
         // Admin or exam owner teacher can create
         allow create: if isOrgAdmin(orgId) || (
           isOrgTeacher(orgId) && request.resource.data.teacher_id == request.auth.uid
         );
         // Teacher can edit/delete ONLY their own exams; Admin can manage all institute exams
-        allow update: if isOrgAdmin(orgId) || (
+        allow update: if isPlatformAdmin() || isOrgAdmin(orgId) || (
           isOrgTeacher(orgId) && resource.data.teacher_id == request.auth.uid
         );
-        allow delete: if isOrgAdmin(orgId) || (
+        allow delete: if isPlatformAdmin() || isOrgAdmin(orgId) || (
           isOrgTeacher(orgId) && resource.data.teacher_id == request.auth.uid
         );
 
         match /questions/{questionId} {
-          allow read: if isOrgAdmin(orgId) || isOrgMember(orgId) || isOrgStudent(orgId);
+          allow read: if isPlatformAdmin() || isOrgAdmin(orgId) || isOrgMember(orgId) || isOrgStudent(orgId);
           allow write: if isOrgAdmin(orgId) || (
             isOrgTeacher(orgId) &&
             get(/databases/$(database)/documents/organizations/$(orgId)/exams/$(examId)).data.teacher_id == request.auth.uid
@@ -598,6 +619,92 @@ service cloud.firestore {
           }
         }
       }
+
+      // Organization-scoped Membership Subscription: organizations/{orgId}/subscription/current
+      match /subscription/{docId} {
+        allow read: if isOrgAdmin(orgId) || isPlatformAdmin();
+        allow write: if isPlatformAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Platform Admin Users, Immutable Activity Logs & Announcements
+    // -------------------------------------------------------------------------
+    match /adminUsers/{uid} {
+      allow read: if isOwner(uid) || isPlatformAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /adminActivityLogs/{logId} {
+      allow read, create: if isPlatformAdmin();
+      allow update, delete: if false;
+    }
+
+    match /platformAnnouncements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow write: if isPlatformAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Membership Plans, Dynamic UPI Config & Manual Payment Requests
+    // -------------------------------------------------------------------------
+    match /membershipPlans/{planId} {
+      allow read: if isAuthenticated();
+      allow write: if isPlatformAdmin();
+    }
+
+    match /membershipConfig/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isPlatformAdmin();
+    }
+
+    match /membershipRequests/{requestId} {
+      allow read: if isPlatformAdmin() || (
+        isAuthenticated() &&
+        isOrgAdmin(resource.data.organizationId) &&
+        resource.data.ownerId == request.auth.uid
+      );
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        isOrgAdmin(request.resource.data.organizationId) &&
+        request.resource.data.status == 'pending_payment' &&
+        (!('utrNumber' in request.resource.data) ||
+         request.resource.data.utrNumber == '' ||
+         request.resource.data.utrNumber == null) &&
+        !request.resource.data.keys().hasAny(['reviewedAt', 'rejectionReason', 'approvedBy']) &&
+        exists(/databases/$(database)/documents/membershipPlans/$(request.resource.data.planId)) &&
+        get(/databases/$(database)/documents/membershipPlans/$(request.resource.data.planId)).data.isActive == true &&
+        request.resource.data.amount == get(/databases/$(database)/documents/membershipPlans/$(request.resource.data.planId)).data.price &&
+        request.resource.data.planName == get(/databases/$(database)/documents/membershipPlans/$(request.resource.data.planId)).data.name;
+
+      allow update: if isPlatformAdmin() || (
+        isAuthenticated() &&
+        resource.data.ownerId == request.auth.uid &&
+        isOrgAdmin(resource.data.organizationId) &&
+        resource.data.status == 'pending_payment' &&
+        request.resource.data.status == 'submitted' &&
+        request.resource.data.utrNumber is string &&
+        request.resource.data.utrNumber.size() >= 8 &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['utrNumber', 'status', 'submittedAt', 'updatedAt'])
+      );
+
+      allow delete: if false;
+
+      match /auditLogs/{logId} {
+        allow read: if isPlatformAdmin() || (
+          isAuthenticated() &&
+          exists(/databases/$(database)/documents/membershipRequests/$(requestId)) &&
+          isOrgAdmin(get(/databases/$(database)/documents/membershipRequests/$(requestId)).data.organizationId)
+        );
+        allow create: if isPlatformAdmin() || (
+          isAuthenticated() &&
+          request.resource.data.actorUid == request.auth.uid &&
+          isOrgAdmin(request.resource.data.organizationId) &&
+          request.resource.data.status in ['pending_payment', 'submitted']
+        );
+        allow update, delete: if false;
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -628,7 +735,7 @@ service cloud.firestore {
       // Students sub-collection
       match /students/{studentId} {
         // Teacher can manage all students; active student can read their own enrollment doc
-        allow read: if isTeacher(teacherId) || (
+        allow read: if isPlatformAdmin() || isTeacher(teacherId) || (
           isAuthenticated() && (
             resource.data.auth_uid == request.auth.uid ||
             resource.data.id == request.auth.uid ||

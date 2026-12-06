@@ -631,6 +631,13 @@ class _OwnerHomeTab extends StatelessWidget {
             color: AppColors.primaryDark,
             onTap: () => Get.toNamed(AppRoutes.noticeList),
           ),
+          _ShortcutItem(
+            title: 'Membership',
+            subtitle: 'Plans, limits & UPI',
+            icon: Icons.workspace_premium_rounded,
+            color: AppColors.primary,
+            onTap: () => Get.toNamed(AppRoutes.membership),
+          ),
         ],
       ),
     ];

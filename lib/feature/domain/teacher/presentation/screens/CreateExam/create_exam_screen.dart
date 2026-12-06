@@ -456,7 +456,9 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _label('Target Batches (Multiple selection)'),
+                    Expanded(
+                      child: _label('Target Batches (Multiple selection)'),
+                    ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

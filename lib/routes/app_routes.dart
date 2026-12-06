@@ -75,4 +75,8 @@ abstract class AppRoutes {
 
   // Performance Intelligence (Phase 5)
   static const performanceAnalytics = '/performance-analytics';
+
+  // Membership & Manual UPI Payment
+  static const membership = '/organization/membership';
+  static const membershipPayment = '/organization/membership/payment';
 }

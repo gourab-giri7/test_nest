@@ -4,6 +4,8 @@ import "package:provider/provider.dart";
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
+import 'package:test_nest/feature/membership/repositories/membership_repository.dart';
+import 'package:test_nest/feature/membership/services/quota_validation_service.dart';
 import 'package:test_nest/feature/domain/common/presentation/widget/custom_Snackbar.dart';
 import 'package:test_nest/feature/domain/teacher/data/models/teacher_data_model.dart';
 import 'package:test_nest/feature/domain/teacher/presentation/screens/CreateExam/controller/create_exam_controller.dart';
@@ -115,6 +117,25 @@ class Publishexamcontroller extends ChangeNotifier {
 
     if (isLoad) return;
 
+    // Enforce monthly exam quota only when publishing (not saving as draft).
+    if (!asDraft) {
+      final quotaOrgId =
+          isInstitute ? tenantCtx!.activeOrgId : tData.id.trim();
+      final quotaResult = await QuotaValidationService(
+        repository: MembershipRepository(firestore: firestore),
+      ).canPublishExam(quotaOrgId);
+      if (!quotaResult.allowed) {
+        if (context.mounted) {
+          _error(
+            context,
+            quotaResult.reason ??
+                'Monthly exam limit reached. Please upgrade your membership plan.',
+          );
+        }
+        return;
+      }
+    }
+
     isLoad = true;
     notifyListeners();
     try {
@@ -158,7 +179,12 @@ class Publishexamcontroller extends ChangeNotifier {
         isDraft: asDraft,
       );
 
-      await teacherRef.collection('exams').doc(examId).set(exam.toJson());
+      final examPayload = <String, dynamic>{
+        ...exam.toJson(),
+        if (!asDraft) 'published_at': FieldValue.serverTimestamp(),
+      };
+
+      await teacherRef.collection('exams').doc(examId).set(examPayload);
 
       // If in institute mode, also publish to the organization's exams collection
       if (isInstitute) {
@@ -167,7 +193,7 @@ class Publishexamcontroller extends ChangeNotifier {
             .doc(tenantCtx!.activeOrgId)
             .collection('exams')
             .doc(examId)
-            .set(exam.toJson());
+            .set(examPayload);
       }
       tData.lastExamId = sequence.toString();
       TeacherData.updateTeacherLocalData();

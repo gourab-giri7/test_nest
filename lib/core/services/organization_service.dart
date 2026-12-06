@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import '../../feature/domain/teacher/data/models/student_model.dart';
+import '../../feature/membership/models/quota_status.dart';
+import '../../feature/membership/repositories/membership_repository.dart';
+import '../../feature/membership/services/quota_validation_service.dart';
 import '../../model/batch_model.dart';
 import '../../model/batch_student_model.dart';
 import '../../model/join_request_model.dart';
@@ -348,6 +351,16 @@ class OrganizationService {
     String? assignedBatchId,
     String? assignedBatchName,
   }) async {
+    final quotaResult = await QuotaValidationService(
+      repository: MembershipRepository(firestore: _firestore),
+    ).canActivateStudent(orgId, studentUid: studentUid);
+    if (!quotaResult.allowed) {
+      throw MembershipQuotaException(
+        quotaResult.reason ?? 'Student membership limit reached.',
+        isExpired: quotaResult.isExpired,
+      );
+    }
+
     final now = DateTime.now();
     final batch = _firestore.batch();
 
