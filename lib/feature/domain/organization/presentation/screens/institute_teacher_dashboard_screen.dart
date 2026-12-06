@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/utils/custom_snackbar.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/dashboard_components.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/feature/domain/organization/presentation/controllers/institute_teacher_dashboard_controller.dart';
 import 'package:test_nest/model/batch_model.dart';
@@ -18,9 +20,6 @@ import 'package:test_nest/main.dart';
 
 class InstituteTeacherDashboardScreen extends StatelessWidget {
   const InstituteTeacherDashboardScreen({super.key});
-
-  static const Color _muted = Color(0xFF64748B);
-  static const Color _surface = Colors.white;
 
   @override
   Widget build(BuildContext context) {
@@ -42,14 +41,45 @@ class InstituteTeacherDashboardScreen extends StatelessWidget {
                 controller.switchTab(0);
               }
             },
-            child: Scaffold(
-              backgroundColor: AppColors.background,
+            child: AdaptiveGlassScaffold(
+              currentIndex: controller.currentTabIndex,
+              onDestinationSelected: controller.switchTab,
+              activeColor: AppColors.mintDark,
+              orbColors: const [
+                AppColors.mint,
+                AppColors.secondary,
+                AppColors.primary,
+              ],
+              destinations: const [
+                GlassNavItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Home',
+                ),
+                GlassNavItem(
+                  icon: Icons.class_outlined,
+                  activeIcon: Icons.class_rounded,
+                  label: 'Batches',
+                ),
+                GlassNavItem(
+                  icon: Icons.assignment_outlined,
+                  activeIcon: Icons.assignment_rounded,
+                  label: 'Exams',
+                ),
+                GlassNavItem(
+                  icon: Icons.people_outline_rounded,
+                  activeIcon: Icons.people_rounded,
+                  label: 'Students',
+                ),
+                GlassNavItem(
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
+                  label: 'Profile',
+                ),
+              ],
               appBar: controller.currentTabIndex == 0
                   ? null
-                  : AppBar(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
-                      elevation: 0,
+                  : GlassAppBar(
                       leading: IconButton(
                         icon: const Icon(
                           Icons.arrow_back_ios_new_rounded,
@@ -57,19 +87,13 @@ class InstituteTeacherDashboardScreen extends StatelessWidget {
                         ),
                         onPressed: () => controller.switchTab(0),
                       ),
-                      title: Text(
-                        controller.currentTabIndex == 1
-                            ? 'My Assigned Batches'
-                            : controller.currentTabIndex == 2
-                            ? 'Exams Management'
-                            : controller.currentTabIndex == 3
-                            ? 'My Students'
-                            : 'Teacher Settings & Profile',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 17,
-                        ),
-                      ),
+                      title: controller.currentTabIndex == 1
+                          ? 'My Assigned Batches'
+                          : controller.currentTabIndex == 2
+                          ? 'Exams Management'
+                          : controller.currentTabIndex == 3
+                          ? 'My Students'
+                          : 'Teacher Settings & Profile',
                     ),
               body: SafeArea(
                 child: IndexedStack(
@@ -133,347 +157,281 @@ class _TeacherHomeTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          _buildHeader(teacherName),
-          const SizedBox(height: 16),
-          _buildMetricsGrid(),
-          const SizedBox(height: 20),
-          _buildSectionHeader('Quick Actions'),
-          const SizedBox(height: 10),
-          _buildQuickActions(context),
-          const SizedBox(height: 20),
-          _buildTodayScheduleSection(context),
-          const SizedBox(height: 20),
-          _buildActiveExamsSection(context),
-          const SizedBox(height: 20),
-          _buildRecentNoticesSection(context),
+          _buildHeader(context, teacherName),
+          const SizedBox(height: 14),
+          _buildTeachingDeskHero(context),
+          const SizedBox(height: 18),
+          _buildAssignedBatchesStrip(context),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= AppBreakpoints.mobile) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _buildTodayScheduleSection(context),
+                          const SizedBox(height: 18),
+                          _buildActiveExamsSection(context),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(child: _buildRecentNoticesSection(context)),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTodayScheduleSection(context),
+                  const SizedBox(height: 18),
+                  _buildActiveExamsSection(context),
+                  const SizedBox(height: 18),
+                  _buildRecentNoticesSection(context),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(String teacherName) {
-    return Container(
+  Widget _buildHeader(BuildContext context, String teacherName) {
+    return DashboardWelcomeHeader(
+      greeting: 'Teaching Desk',
+      title: teacherName,
+      instituteName: tenantCtx.activeOrgName,
+      roleLabel: 'FACULTY',
+      accentColor: AppColors.mintDark,
+      avatarIcon: Icons.cast_for_education_rounded,
+      avatarInitial: teacherName,
+      unreadNoticeCount: controller.unreadNoticeCount,
+      onNoticesTap: () {
+        controller.markAllNoticesAsRead();
+        Get.toNamed(AppRoutes.noticeList);
+      },
+      onProfileTap: () => controller.switchTab(4),
+    );
+  }
+
+  Widget _buildTeachingDeskHero(BuildContext context) {
+    return GlassCard(
+      enableBlur: true,
+      opacity: 0.88,
+      tintColor: AppColors.mintSoft,
+      borderColor: AppColors.mint.withValues(alpha: 0.55),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: const Color(0xFF0D9488).withValues(alpha: 0.12),
-            child: Text(
-              teacherName.isNotEmpty ? teacherName[0].toUpperCase() : 'T',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0D9488),
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hello, $teacherName 👋',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0D9488).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        tenantCtx.activeOrgName,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0D9488),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      '• Teacher Portal',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Stack(
-            clipBehavior: Clip.none,
+          Row(
             children: [
-              IconButton(
-                tooltip: 'Notices',
-                icon: const Icon(
-                  Icons.notifications_outlined,
-                  color: Color(0xFF0D9488),
+              const Expanded(
+                child: Text(
+                  "Today's Teaching Overview",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleMedium,
                 ),
-                onPressed: () {
-                  controller.markAllNoticesAsRead();
-                  Get.toNamed(AppRoutes.noticeList);
-                },
               ),
-              if (controller.hasUnreadNotices)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                  ),
-                ),
+              StatusPillBadge(
+                label: '${controller.activeExamsCount} Active Exams',
+                icon: Icons.assignment_turned_in_outlined,
+                color: AppColors.mintDark,
+                backgroundColor: AppColors.surface,
+              ),
             ],
           ),
-          IconButton(
-            tooltip: 'Profile & Salary',
-            icon: const Icon(Icons.person_outline, color: Color(0xFF0D9488)),
-            onPressed: () => controller.switchTab(4),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 520 ? 4 : 2;
+              final itemWidth =
+                  (constraints.maxWidth - (cols - 1) * 10) / cols;
+              final pills = [
+                CommandMetricPill(
+                  label: 'Assigned Batches',
+                  value: '${controller.assignedBatchesCount}',
+                  icon: Icons.class_outlined,
+                  color: AppColors.mintDark,
+                  onTap: () => controller.switchTab(1),
+                ),
+                CommandMetricPill(
+                  label: 'Students',
+                  value: '${controller.assignedStudentsCount}',
+                  icon: Icons.people_outline_rounded,
+                  color: AppColors.secondaryDark,
+                  onTap: () => controller.switchTab(3),
+                ),
+                CommandMetricPill(
+                  label: 'Active Exams',
+                  value: '${controller.activeExamsCount}',
+                  icon: Icons.assignment_outlined,
+                  color: AppColors.warning,
+                  onTap: () => controller.switchTab(2),
+                ),
+                CommandMetricPill(
+                  label: 'Salary & Profile',
+                  value: 'Ledger',
+                  icon: Icons.account_balance_wallet_outlined,
+                  color: AppColors.primaryDark,
+                  onTap: () => controller.switchTab(4),
+                ),
+              ];
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: pills
+                    .map((p) => SizedBox(width: itemWidth, child: p))
+                    .toList(),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              GlassButton(
+                label: 'Scan Attendance QR',
+                icon: Icons.qr_code_scanner_rounded,
+                expand: false,
+                height: 44,
+                onPressed: () => _showBatchPickerForAttendance(context),
+              ),
+              GlassButton(
+                label: 'Create Exam',
+                icon: Icons.add_circle_outline_rounded,
+                variant: GlassButtonVariant.secondary,
+                expand: false,
+                height: 44,
+                onPressed: () => _openCreateExamModal(context),
+              ),
+              GlassButton(
+                label: 'My Students',
+                icon: Icons.people_outline_rounded,
+                variant: GlassButtonVariant.outlined,
+                expand: false,
+                height: 44,
+                onPressed: () => controller.switchTab(3),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMetricsGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final aspectRatio = constraints.maxWidth < 360 ? 1.35 : 1.55;
-        return GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: aspectRatio,
-          children: [
-            _buildMetricCard(
-              title: 'Assigned Batches',
-              count: '${controller.assignedBatchesCount}',
-              icon: Icons.class_outlined,
-              color: const Color(0xFF0D9488),
-              onTap: () => controller.switchTab(1),
-            ),
-            _buildMetricCard(
-              title: 'My Students',
-              count: '${controller.assignedStudentsCount}',
-              icon: Icons.people_outline_rounded,
-              color: const Color(0xFF0284C7),
-              onTap: () => controller.switchTab(3),
-            ),
-            _buildMetricCard(
-              title: 'Active Exams',
-              count: '${controller.activeExamsCount}',
-              icon: Icons.assignment_outlined,
-              color: const Color(0xFFF59E0B),
-              onTap: () => controller.switchTab(2),
-            ),
-            _buildMetricCard(
-              title: 'Salary Records',
-              count: 'View',
-              icon: Icons.account_balance_wallet_outlined,
-              color: const Color(0xFF10B981),
-              onTap: () => controller.switchTab(4),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildMetricCard({
-    required String title,
-    required String count,
-    required IconData icon,
-    required Color color,
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+  Widget _buildAssignedBatchesStrip(BuildContext context) {
+    final batches = controller.batches;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlassSectionHeader(
+          title: 'My Assigned Batches',
+          subtitle: batches.isEmpty
+              ? 'No batches assigned yet'
+              : '${batches.length} active batch${batches.length == 1 ? '' : 'es'}',
+          trailing: TextButton(
+            onPressed: () => controller.switchTab(1),
+            child: const Text('View All'),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF64748B),
+        if (batches.isEmpty)
+          const GlassCard(
+            child: Text(
+              'You have not been assigned to any batches yet. Contact your Institute Owner.',
+              style: AppTypography.bodySmall,
+            ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 600 ? 2 : 1;
+              final width = (constraints.maxWidth - (cols - 1) * 10) / cols;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: batches.take(4).map((b) {
+                  return SizedBox(
+                    width: width,
+                    child: GlassCard(
+                      onTap: () => controller.switchTab(1),
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.mintSoft,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                            child: const Icon(
+                              Icons.class_rounded,
+                              color: AppColors.mintDark,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  b.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${b.studentCount} students${b.schedule != null && b.schedule!.trim().isNotEmpty ? ' • ${b.schedule}' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: 'Scan Attendance QR',
+                            icon: const Icon(
+                              Icons.qr_code_scanner_rounded,
+                              color: AppColors.mintDark,
+                              size: 20,
+                            ),
+                            onPressed: () {
+                              Get.toNamed(
+                                AppRoutes.attendanceQrScanner,
+                                arguments: {'batchId': b.id},
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(icon, color: color, size: 16),
-                ),
-              ],
-            ),
-            Text(
-              count,
-              style: TextStyle(
-                fontSize: count.length > 3 ? 18 : 22,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-      ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+      ],
     );
   }
 
   Widget _buildSectionHeader(String title, [Widget? trailing]) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        ?trailing,
-      ],
-    );
-  }
-
-  Widget _buildQuickActions(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildActionBtn(
-            label: 'My Batches',
-            icon: Icons.class_outlined,
-            color: const Color(0xFF0D9488),
-            onTap: () => controller.switchTab(1),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildActionBtn(
-            label: 'Create Exam',
-            icon: Icons.add_circle_outline,
-            color: const Color(0xFF0D9488),
-            onTap: () => _openCreateExamModal(context),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildActionBtn(
-            label: 'My Students',
-            icon: Icons.people_outline,
-            color: const Color(0xFF0D9488),
-            onTap: () => controller.switchTab(3),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _buildActionBtn(
-            label: 'Attendance',
-            icon: Icons.fact_check_outlined,
-            color: const Color(0xFF0D9488),
-            onTap: () => _showBatchPickerForAttendance(context),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionBtn({
-    required String label,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return GlassSectionHeader(title: title, trailing: trailing);
   }
 
   void _showBatchPickerForAttendance(BuildContext context) {
@@ -489,7 +447,7 @@ class _TeacherHomeTab extends StatelessWidget {
 
     if (batches.length == 1) {
       Get.toNamed(
-        AppRoutes.batchAttendance,
+        AppRoutes.attendanceQrScanner,
         arguments: {'batchId': batches.first.id},
       );
       return;
@@ -538,7 +496,7 @@ class _TeacherHomeTab extends StatelessWidget {
                         onTap: () {
                           Navigator.pop(ctx);
                           Get.toNamed(
-                            AppRoutes.batchAttendance,
+                            AppRoutes.attendanceQrScanner,
                             arguments: {'batchId': b.id},
                           );
                         },
@@ -648,11 +606,11 @@ class _TeacherHomeTab extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      tooltip: 'Mark Attendance',
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      tooltip: 'Scan Attendance QR',
                       onPressed: () {
                         Get.toNamed(
-                          AppRoutes.batchAttendance,
+                          AppRoutes.attendanceQrScanner,
                           arguments: {'batchId': b.id},
                         );
                       },
@@ -1064,12 +1022,12 @@ class _TeacherBatchesTab extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () {
                     Get.toNamed(
-                      AppRoutes.batchAttendance,
+                      AppRoutes.attendanceQrScanner,
                       arguments: {'batchId': batch.id},
                     );
                   },
-                  icon: const Icon(Icons.fact_check_outlined, size: 16),
-                  label: const Text('Attendance'),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 16),
+                  label: const Text('Scan QR'),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     foregroundColor: const Color(0xFF0D9488),
@@ -2011,14 +1969,14 @@ class TeacherBatchDetailScreen extends StatelessWidget {
         foregroundColor: const Color(0xFF0F172A),
         actions: [
           IconButton(
-            tooltip: 'Take Attendance',
+            tooltip: 'Scan Attendance QR',
             icon: const Icon(
-              Icons.fact_check_outlined,
+              Icons.qr_code_scanner_rounded,
               color: Color(0xFF0D9488),
             ),
             onPressed: () {
               Get.toNamed(
-                AppRoutes.batchAttendance,
+                AppRoutes.attendanceQrScanner,
                 arguments: {'batchId': batch.id},
               );
             },
@@ -2565,248 +2523,6 @@ class InstituteTeacherProfileScreen extends StatelessWidget {
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: Color(0xFF0F172A),
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// MODAL: CREATE TEACHER EXAM (Restricted strictly to assigned batches)
-// ============================================================================
-
-class _CreateTeacherExamModal extends StatefulWidget {
-  final String orgId;
-  final String teacherUid;
-  final List<BatchModel> assignedBatches;
-  final VoidCallback onExamCreated;
-
-  const _CreateTeacherExamModal({
-    required this.orgId,
-    required this.teacherUid,
-    required this.assignedBatches,
-    required this.onExamCreated,
-  });
-
-  @override
-  State<_CreateTeacherExamModal> createState() =>
-      _CreateTeacherExamModalState();
-}
-
-class _CreateTeacherExamState extends ChangeNotifier {
-  String selectedBatchId;
-  String selectedBatchName;
-  bool isSubmitting = false;
-
-  _CreateTeacherExamState({
-    required this.selectedBatchId,
-    required this.selectedBatchName,
-  });
-
-  void setBatch(String id, String name) {
-    selectedBatchId = id;
-    selectedBatchName = name;
-    notifyListeners();
-  }
-
-  void setSubmitting(bool val) {
-    isSubmitting = val;
-    notifyListeners();
-  }
-}
-
-class _CreateTeacherExamModalState extends State<_CreateTeacherExamModal> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _marksController = TextEditingController(text: '100');
-  late final _CreateTeacherExamState _modalState;
-
-  @override
-  void initState() {
-    super.initState();
-    _modalState = _CreateTeacherExamState(
-      selectedBatchId: widget.assignedBatches.first.id,
-      selectedBatchName: widget.assignedBatches.first.name,
-    );
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _marksController.dispose();
-    _modalState.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submitExam() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    _modalState.setSubmitting(true);
-
-    try {
-      final examId = 'exam_${DateTime.now().millisecondsSinceEpoch}';
-      final totalMarks = int.tryParse(_marksController.text.trim()) ?? 100;
-
-      await FirebaseFirestore.instance
-          .collection('organizations')
-          .doc(widget.orgId)
-          .collection('exams')
-          .doc(examId)
-          .set({
-            'exam_id': examId,
-            'exam_name': _nameController.text.trim(),
-            'teacher_id': widget.teacherUid,
-            'batch': _modalState.selectedBatchName,
-            'assignedBatchIds': [_modalState.selectedBatchId],
-            'total_marks': totalMarks,
-            'status': 'active',
-            'is_active': true,
-            'is_published': true,
-            'created_at': FieldValue.serverTimestamp(),
-            'exam_start': DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-            'exam_end': DateFormat(
-              'yyyy-MM-dd HH:mm',
-            ).format(DateTime.now().add(const Duration(hours: 2))),
-            'questions': [],
-          });
-
-      if (mounted) {
-        Navigator.pop(context);
-        CustomSnackbar.showSuccess(
-          context: context,
-          title: 'Exam Created',
-          message:
-              'Exam "${_nameController.text.trim()}" created for ${_modalState.selectedBatchName}.',
-        );
-        widget.onExamCreated();
-      }
-    } catch (e) {
-      if (mounted) {
-        _modalState.setSubmitting(false);
-        CustomSnackbar.showError(
-          context: context,
-          title: 'Error',
-          message: 'Failed to create exam: $e',
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ChangeNotifierProvider<_CreateTeacherExamState>.value(
-      value: _modalState,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Create Exam for Assigned Batch',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Exam Title *',
-                    hintText: 'e.g. Unit 3 Calculus Assessment',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Please enter exam title';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                Selector<_CreateTeacherExamState, String>(
-                  selector: (_, state) => state.selectedBatchId,
-                  builder: (_, selectedBatchId, __) =>
-                      DropdownButtonFormField<String>(
-                        value: selectedBatchId,
-                        decoration: const InputDecoration(
-                          labelText: 'Target Batch *',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: widget.assignedBatches
-                            .map(
-                              (b) => DropdownMenuItem(
-                                value: b.id,
-                                child: Text(b.name),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            final name = widget.assignedBatches
-                                .firstWhere((b) => b.id == val)
-                                .name;
-                            _modalState.setBatch(val, name);
-                          }
-                        },
-                      ),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _marksController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Total Marks *',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (val) {
-                    if (val == null || int.tryParse(val.trim()) == null) {
-                      return 'Please enter valid marks';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 20),
-                Selector<_CreateTeacherExamState, bool>(
-                  selector: (_, state) => state.isSubmitting,
-                  builder: (_, isSubmitting, __) => SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: isSubmitting ? null : _submitExam,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: isSubmitting
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text(
-                              'Create Exam',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

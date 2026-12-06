@@ -8,6 +8,8 @@ import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/services/batch_assignment_service.dart';
 import 'package:test_nest/core/services/organization_service.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/dashboard_components.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/core/utils/custom_snackbar.dart';
 import 'package:test_nest/feature/domain/organization/presentation/controllers/institute_admin_dashboard_controller.dart';
@@ -44,9 +46,6 @@ class _TabFilterNotifier extends ChangeNotifier {
 class InstituteAdminDashboardScreen extends StatelessWidget {
   const InstituteAdminDashboardScreen({super.key});
 
-  static const Color _muted = Color(0xFF64748B);
-  static const Color _surface = Colors.white;
-
   @override
   Widget build(BuildContext context) {
     final tenantCtx = context.watch<ActiveTenantContext>();
@@ -56,8 +55,38 @@ class InstituteAdminDashboardScreen extends StatelessWidget {
           InstituteAdminDashboardController(tenantContext: tenantCtx),
       child: Consumer<InstituteAdminDashboardController>(
         builder: (context, controller, _) {
-          return Scaffold(
-            backgroundColor: AppColors.background,
+          return AdaptiveGlassScaffold(
+            currentIndex: controller.currentTabIndex,
+            onDestinationSelected: controller.switchTab,
+            activeColor: AppColors.primary,
+            destinations: [
+              const GlassNavItem(
+                icon: Icons.dashboard_outlined,
+                activeIcon: Icons.dashboard_rounded,
+                label: 'Dashboard',
+              ),
+              const GlassNavItem(
+                icon: Icons.people_outline_rounded,
+                activeIcon: Icons.people_rounded,
+                label: 'Teachers',
+              ),
+              GlassNavItem(
+                icon: Icons.school_outlined,
+                activeIcon: Icons.school_rounded,
+                label: 'Students',
+                badgeCount: controller.pendingJoinRequests,
+              ),
+              const GlassNavItem(
+                icon: Icons.class_outlined,
+                activeIcon: Icons.class_rounded,
+                label: 'Batches',
+              ),
+              const GlassNavItem(
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Profile',
+              ),
+            ],
             body: SafeArea(
               child: IndexedStack(
                 index: controller.currentTabIndex,
@@ -78,59 +107,6 @@ class InstituteAdminDashboardScreen extends StatelessWidget {
                   _OwnerMoreTab(controller: controller, tenantCtx: tenantCtx),
                 ],
               ),
-            ),
-            bottomNavigationBar: BottomNavigationBar(
-              currentIndex: controller.currentTabIndex,
-              onTap: controller.switchTab,
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: _surface,
-              selectedItemColor: AppColors.primary,
-              unselectedItemColor: _muted,
-              selectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 12,
-              ),
-              items: [
-                const BottomNavigationBarItem(
-                  icon: Icon(Icons.dashboard_outlined),
-                  activeIcon: Icon(Icons.dashboard),
-                  label: 'Dashboard',
-                ),
-                const BottomNavigationBarItem(
-                  icon: Icon(Icons.people_outline),
-                  activeIcon: Icon(Icons.people),
-                  label: 'Teachers',
-                ),
-                BottomNavigationBarItem(
-                  icon: controller.pendingJoinRequests > 0
-                      ? Badge(
-                          label: Text('${controller.pendingJoinRequests}'),
-                          child: const Icon(Icons.school_outlined),
-                        )
-                      : const Icon(Icons.school_outlined),
-                  activeIcon: controller.pendingJoinRequests > 0
-                      ? Badge(
-                          label: Text('${controller.pendingJoinRequests}'),
-                          child: const Icon(Icons.school),
-                        )
-                      : const Icon(Icons.school),
-                  label: 'Students',
-                ),
-                const BottomNavigationBarItem(
-                  icon: Icon(Icons.class_outlined),
-                  activeIcon: Icon(Icons.class_),
-                  label: 'Batches',
-                ),
-                const BottomNavigationBarItem(
-                  icon: Icon(Icons.person_outline),
-                  activeIcon: Icon(Icons.person),
-                  label: 'Profile',
-                ),
-              ],
             ),
           );
         },
@@ -157,110 +133,108 @@ class _OwnerHomeTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           _buildTopHeader(context),
+          const SizedBox(height: 14),
+          _buildInstituteCommandRibbon(context),
           if (controller.pendingJoinRequests > 0) ...[
             const SizedBox(height: 12),
-            InkWell(
+            GlassCard(
               onTap: () => controller.switchTab(2),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.red.withOpacity(0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              tintColor: AppColors.dangerSoft,
+              borderColor: AppColors.danger.withValues(alpha: 0.35),
+              borderRadius: AppRadius.lg,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFDC2626),
-                        shape: BoxShape.circle,
-                      ),
+                    child: const Icon(
+                      Icons.person_add_alt_1_rounded,
+                      color: AppColors.danger,
+                      size: 18,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                'New Joining Requests',
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Flexible(
+                              child: Text(
+                                'Pending Admissions',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF991B1B),
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDC2626),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '${controller.pendingJoinRequests}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Students are waiting for your approval to join batches',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDC2626),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Review',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
                             ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_ios, size: 10, color: Colors.white),
-                        ],
-                      ),
+                            const SizedBox(width: 8),
+                            StatusPillBadge(
+                              label: '${controller.pendingJoinRequests} waiting',
+                              icon: Icons.schedule_rounded,
+                              color: AppColors.danger,
+                              backgroundColor: Colors.white,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Review student requests to assign batches',
+                          style: AppTypography.bodySmall,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: AppColors.danger,
+                  ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          _buildSummaryStatsGrid(),
-          const SizedBox(height: 20),
-          _buildManagementShortcutsGrid(context),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= AppBreakpoints.mobile) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: _buildManagementShortcutsGrid(context),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 5,
+                      child: _buildAcademicPulsePanel(context),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildManagementShortcutsGrid(context),
+                  const SizedBox(height: 18),
+                  _buildAcademicPulsePanel(context),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 20),
           _buildRecentJoinRequestsSection(context),
           const SizedBox(height: 20),
@@ -278,110 +252,246 @@ class _OwnerHomeTab extends StatelessWidget {
             ? tenantCtx.activeOrg!.ownerName
             : 'Institute Owner');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+    return DashboardWelcomeHeader(
+      greeting: 'Command Center',
+      title: ownerName,
+      instituteName: tenantCtx.activeOrgName,
+      roleLabel: 'OWNER',
+      accentColor: AppColors.primaryDark,
+      avatarIcon: Icons.account_balance_rounded,
+      onNoticesTap: () => Get.toNamed(AppRoutes.noticeList),
+      onProfileTap: () => _OwnerMoreTab.showOwnerProfileModal(
+        context,
+        tenantCtx,
+        () => _confirmSignOutFromHome(context),
+      ),
+    );
+  }
+
+  Widget _buildInstituteCommandRibbon(BuildContext context) {
+    final attText = controller.todayAttendanceTotal > 0
+        ? '${controller.todayAttendancePresent}/${controller.todayAttendanceTotal}'
+        : 'No marks';
+    return GlassCard(
+      enableBlur: true,
+      opacity: 0.88,
+      gradient: AppGradients.lavenderBlush,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Institute Health Snapshot',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleMedium,
+                ),
+              ),
+              StatusPillBadge(
+                label: '${controller.activeExams} Live Exams',
+                icon: Icons.bolt_rounded,
+                color: controller.activeExams > 0
+                    ? AppColors.mintDark
+                    : AppColors.textSecondary,
+                backgroundColor: controller.activeExams > 0
+                    ? AppColors.mintSoft
+                    : AppColors.surface,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 520 ? 4 : 2;
+              final itemWidth =
+                  (constraints.maxWidth - (cols - 1) * 10) / cols;
+              final pills = [
+                CommandMetricPill(
+                  label: 'Students',
+                  value: '${controller.totalStudents}',
+                  icon: Icons.school_outlined,
+                  color: AppColors.primaryDark,
+                  onTap: () => controller.switchTab(2),
+                ),
+                CommandMetricPill(
+                  label: 'Faculty',
+                  value: '${controller.totalTeachers}',
+                  icon: Icons.people_outline_rounded,
+                  color: AppColors.secondaryDark,
+                  onTap: () => controller.switchTab(1),
+                ),
+                CommandMetricPill(
+                  label: 'Batches',
+                  value: '${controller.totalBatches}',
+                  icon: Icons.class_outlined,
+                  color: AppColors.mintDark,
+                  onTap: () => controller.switchTab(3),
+                ),
+                CommandMetricPill(
+                  label: 'Today Att.',
+                  value: attText,
+                  icon: Icons.fact_check_outlined,
+                  color: AppColors.warning,
+                  onTap: () => Get.toNamed(AppRoutes.attendanceOverview),
+                ),
+              ];
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: pills
+                    .map((p) => SizedBox(width: itemWidth, child: p))
+                    .toList(),
+              );
+            },
           ),
         ],
       ),
-      child: Row(
+    );
+  }
+
+  Widget _buildAcademicPulsePanel(BuildContext context) {
+    final topBatches = controller.batches.take(3).toList();
+    final topExams = controller.recentExams.take(3).toList();
+
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.account_balance,
-              color: Colors.white,
-              size: 24,
+          GlassSectionHeader(
+            title: 'Academic Pulse',
+            subtitle: '${controller.totalExams} total exams • ${controller.completedExams} completed',
+            trailing: TextButton(
+              onPressed: () => Get.toNamed(AppRoutes.teacherExams),
+              child: const Text('All Exams'),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tenantCtx.activeOrgName.isNotEmpty
-                      ? tenantCtx.activeOrgName
-                      : 'Coaching Institute',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        ownerName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2563EB),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
+          if (topBatches.isEmpty && topExams.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Create a batch and schedule an exam to see live institute academic pulse here.',
+                style: AppTypography.bodySmall,
+              ),
+            )
+          else ...[
+            if (topBatches.isNotEmpty) ...[
+              const Text('Active Batches', style: AppTypography.labelSmall),
+              const SizedBox(height: 8),
+              ...topBatches.map(
+                (b) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () => controller.switchTab(3),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
+                        horizontal: 12,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(4),
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.border),
                       ),
-                      child: const Text(
-                        'OWNER',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
-                          letterSpacing: 0.5,
-                        ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              b.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${b.studentCount} students',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Institute Notices',
-            icon: const Icon(Icons.notifications_outlined, color: Color(0xFF2563EB)),
-            onPressed: () => Get.toNamed(AppRoutes.noticeList),
-          ),
-          IconButton(
-            tooltip: 'Owner Profile',
-            icon: const Icon(Icons.person_outline, color: Color(0xFF2563EB)),
-            onPressed: () => _OwnerMoreTab.showOwnerProfileModal(
-              context,
-              tenantCtx,
-              () => _confirmSignOutFromHome(context),
-            ),
-          ),
+              ),
+            ],
+            if (topExams.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const Text('Recent & Live Exams', style: AppTypography.labelSmall),
+              const SizedBox(height: 8),
+              ...topExams.map((e) {
+                final status = e.status;
+                final isLive = status.toLowerCase() == 'active';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () =>
+                        Get.toNamed(AppRoutes.teacherExamDetails, arguments: e),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  e.examName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                                Text(
+                                  e.batch,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusPillBadge(
+                            label: status,
+                            icon: isLive
+                                ? Icons.play_circle_outline_rounded
+                                : Icons.event_note_outlined,
+                            color: isLive
+                                ? AppColors.mintDark
+                                : AppColors.primaryDark,
+                            backgroundColor: isLive
+                                ? AppColors.mintSoft
+                                : AppColors.primarySoft,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ],
         ],
       ),
     );
@@ -436,276 +546,198 @@ class _OwnerHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryStatsGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 500 ? 4 : 2;
-        final aspectRatio = constraints.maxWidth < 360 ? 1.35 : 1.5;
-        return GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: crossAxisCount,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: aspectRatio,
-          children: [
-            _buildStatCard(
-              title: 'Total Students',
-              value: '${controller.totalStudents}',
-              icon: Icons.school_outlined,
-              iconColor: const Color(0xFF2563EB),
-              bgColor: const Color(0xFFEFF6FF),
-            ),
-            _buildStatCard(
-              title: 'Total Teachers',
-              value: '${controller.totalTeachers}',
-              icon: Icons.people_outline,
-              iconColor: const Color(0xFF1D4ED8),
-              bgColor: const Color(0xFFEFF6FF),
-            ),
-            _buildStatCard(
-              title: 'Total Batches',
-              value: '${controller.totalBatches}',
-              icon: Icons.class_outlined,
-              iconColor: const Color(0xFF3B82F6),
-              bgColor: const Color(0xFFEFF6FF),
-            ),
-            _buildStatCard(
-              title: 'Total Exams',
-              value: '${controller.totalExams}',
-              icon: Icons.assignment_outlined,
-              iconColor: const Color(0xFF1E40AF),
-              bgColor: const Color(0xFFEFF6FF),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildStatCard({
-    required String title,
-    required String value,
-    String? subtitle,
-    required IconData icon,
-    required Color iconColor,
-    required Color bgColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 16, color: iconColor),
-              ),
-            ],
+  Widget _buildManagementShortcutsGrid(BuildContext context) {
+    final groups = [
+      (
+        'People & Batches',
+        [
+          _ShortcutItem(
+            title: 'Teachers',
+            subtitle: 'Faculty & accounts',
+            icon: Icons.people_rounded,
+            color: AppColors.primaryDark,
+            onTap: () => controller.switchTab(1),
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          _ShortcutItem(
+            title: 'Students',
+            subtitle: 'Directory & requests',
+            icon: Icons.school_rounded,
+            color: AppColors.secondaryDark,
+            onTap: () => controller.switchTab(2),
+          ),
+          _ShortcutItem(
+            title: 'Batches',
+            subtitle: 'Class groupings',
+            icon: Icons.class_rounded,
+            color: AppColors.primary,
+            onTap: () => controller.switchTab(3),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildManagementShortcutsGrid(BuildContext context) {
-    final shortcuts = [
-      _ShortcutItem(
-        title: 'Teachers',
-        subtitle: 'Faculty & accounts',
-        icon: Icons.people_rounded,
-        color: const Color(0xFF2563EB),
-        onTap: () => controller.switchTab(1),
+      (
+        'Academic & Attendance',
+        [
+          _ShortcutItem(
+            title: 'Exams',
+            subtitle: '${controller.completedExams} done • ${controller.totalExams} total',
+            icon: Icons.assignment_rounded,
+            color: AppColors.primaryDark,
+            onTap: () => Get.toNamed(AppRoutes.teacherExams),
+          ),
+          _ShortcutItem(
+            title: 'Attendance',
+            subtitle: 'Daily mark sheets',
+            icon: Icons.fact_check_rounded,
+            color: AppColors.mintDark,
+            onTap: () => Get.toNamed(AppRoutes.attendanceOverview),
+          ),
+          _ShortcutItem(
+            title: 'Scan QR',
+            subtitle: 'Student QR pass',
+            icon: Icons.qr_code_scanner_rounded,
+            color: AppColors.mintDark,
+            onTap: () => Get.toNamed(AppRoutes.attendanceQrScanner),
+          ),
+          _ShortcutItem(
+            title: 'Analytics',
+            subtitle: 'Batch performance',
+            icon: Icons.insights_rounded,
+            color: AppColors.secondaryDark,
+            onTap: () => Get.toNamed(AppRoutes.performanceAnalytics),
+          ),
+        ],
       ),
-      _ShortcutItem(
-        title: 'Teacher Salaries',
-        subtitle: 'Disbursements',
-        icon: Icons.account_balance_wallet_rounded,
-        color: const Color(0xFF059669),
-        onTap: () => Get.toNamed(AppRoutes.ownerTeacherSalaries),
-      ),
-      _ShortcutItem(
-        title: 'Students',
-        subtitle: 'Directory & requests',
-        icon: Icons.school_rounded,
-        color: const Color(0xFF2563EB),
-        onTap: () => controller.switchTab(2),
-      ),
-      _ShortcutItem(
-        title: 'Batches',
-        subtitle: 'Class groupings',
-        icon: Icons.class_rounded,
-        color: const Color(0xFF1E40AF),
-        onTap: () => controller.switchTab(3),
-      ),
-      _ShortcutItem(
-        title: 'Student Fees',
-        subtitle: 'Dues & collections',
-        icon: Icons.receipt_long_rounded,
-        color: const Color(0xFFD97706),
-        onTap: () => Get.toNamed(AppRoutes.ownerStudentFees),
-      ),
-      _ShortcutItem(
-        title: 'Exams',
-        subtitle: '${controller.completedExams} Completed • ${controller.totalExams} Total',
-        icon: Icons.assignment_rounded,
-        color: const Color(0xFF1D4ED8),
-        onTap: () => Get.toNamed(AppRoutes.teacherExams),
-      ),
-      _ShortcutItem(
-        title: 'Attendance',
-        subtitle: 'Daily mark sheets',
-        icon: Icons.fact_check_rounded,
-        color: const Color(0xFF0D9488),
-        onTap: () => Get.toNamed(AppRoutes.attendanceOverview),
-      ),
-      _ShortcutItem(
-        title: 'Notices',
-        subtitle: 'Institute broadcasts',
-        icon: Icons.campaign_rounded,
-        color: const Color(0xFF7C3AED),
-        onTap: () => Get.toNamed(AppRoutes.noticeList),
+      (
+        'Finance & Broadcasts',
+        [
+          _ShortcutItem(
+            title: 'Student Fees',
+            subtitle: 'Dues & collections',
+            icon: Icons.receipt_long_rounded,
+            color: AppColors.warning,
+            onTap: () => Get.toNamed(AppRoutes.ownerStudentFees),
+          ),
+          _ShortcutItem(
+            title: 'Teacher Salaries',
+            subtitle: 'Payroll & ledger',
+            icon: Icons.account_balance_wallet_rounded,
+            color: AppColors.success,
+            onTap: () => Get.toNamed(AppRoutes.ownerTeacherSalaries),
+          ),
+          _ShortcutItem(
+            title: 'Notices',
+            subtitle: 'Institute broadcasts',
+            icon: Icons.campaign_rounded,
+            color: AppColors.primaryDark,
+            onTap: () => Get.toNamed(AppRoutes.noticeList),
+          ),
+        ],
       ),
     ];
 
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Management Shortcuts',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
-            ),
+          const GlassSectionHeader(
+            title: 'Operations Dock',
+            subtitle: 'Grouped by people, academics, and finance',
           ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: shortcuts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 2.3,
-            ),
-            itemBuilder: (context, i) {
-              final item = shortcuts[i];
-              return InkWell(
-                onTap: item.onTap,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: item.color.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: item.color.withValues(alpha: 0.15)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: item.color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(item.icon, size: 18, color: item.color),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+          ...groups.map((group) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(group.$1, style: AppTypography.labelSmall),
+                  const SizedBox(height: 8),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 340 ? 2 : 1;
+                      final width =
+                          (constraints.maxWidth - (cols - 1) * 8) / cols;
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: group.$2.map((item) {
+                          return SizedBox(
+                            width: width,
+                            child: InkWell(
+                              onTap: item.onTap,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(7),
+                                      decoration: BoxDecoration(
+                                        color: item.color.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.sm,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        item.icon,
+                                        size: 17,
+                                        color: item.color,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            item.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.text,
+                                            ),
+                                          ),
+                                          Text(
+                                            item.subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            Text(
-                              item.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                          );
+                        }).toList(),
+                      );
+                    },
                   ),
-                ),
-              );
-            },
-          ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -2729,13 +2761,43 @@ class _OwnerStudentsTabState extends State<_OwnerStudentsTab>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          student.name,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                student.name,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                            if (student.isSuspended) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFFFECACA),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'BLOCKED',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -2763,6 +2825,10 @@ class _OwnerStudentsTabState extends State<_OwnerStudentsTab>
                         _showTransferStudentDialog(student);
                       } else if (action == 'remove') {
                         _showRemoveFromBatchDialog(student);
+                      } else if (action == 'toggle_block') {
+                        _toggleStudentBlockStatus(student);
+                      } else if (action == 'remove_institute') {
+                        _confirmRemoveStudentFromInstitute(student);
                       }
                     },
                     itemBuilder: (context) => [
@@ -2815,6 +2881,51 @@ class _OwnerStudentsTabState extends State<_OwnerStudentsTab>
                           ),
                         ),
                       ],
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'toggle_block',
+                        child: Row(
+                          children: [
+                            Icon(
+                              student.isSuspended
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.block_rounded,
+                              size: 18,
+                              color: student.isSuspended
+                                  ? Colors.green
+                                  : Colors.orange.shade800,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              student.isSuspended
+                                  ? 'Unblock Student'
+                                  : 'Block Student',
+                              style: TextStyle(
+                                color: student.isSuspended
+                                    ? Colors.green
+                                    : Colors.orange.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'remove_institute',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.person_remove_rounded,
+                              size: 18,
+                              color: Colors.red,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Remove from Institute',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -3484,6 +3595,122 @@ class _OwnerStudentsTabState extends State<_OwnerStudentsTab>
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
             child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toggleStudentBlockStatus(OrganizationMemberModel student) {
+    final parentCtx = context;
+    final isSuspended = student.isSuspended;
+    showDialog(
+      context: parentCtx,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(
+          isSuspended ? 'Unblock Student?' : 'Block Student?',
+        ),
+        content: Text(
+          isSuspended
+              ? 'Restore ${student.name}\'s access to exams, batches, and notices?'
+              : 'Blocking ${student.name} will immediately revoke their login, exam, and batch access.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  isSuspended ? Colors.green : Colors.orange.shade800,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              try {
+                if (isSuspended) {
+                  await _orgService.reactivateMember(
+                    orgId: widget.controller.orgId,
+                    memberUid: student.uid,
+                  );
+                } else {
+                  await _orgService.suspendMember(
+                    orgId: widget.controller.orgId,
+                    memberUid: student.uid,
+                  );
+                }
+                _filterData.refresh();
+                CustomSnackbar.showSuccess(
+                  context: parentCtx,
+                  title: isSuspended ? 'Student Unblocked' : 'Student Blocked',
+                  message: isSuspended
+                      ? '${student.name} has been unblocked.'
+                      : '${student.name} has been blocked.',
+                );
+              } catch (e) {
+                CustomSnackbar.showError(
+                  context: parentCtx,
+                  title: 'Error',
+                  message: 'Action failed: $e',
+                );
+              }
+            },
+            child: Text(isSuspended ? 'Unblock' : 'Block'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmRemoveStudentFromInstitute(OrganizationMemberModel student) {
+    final parentCtx = context;
+    showDialog(
+      context: parentCtx,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Remove Student from Institute?'),
+        content: Text(
+          'Remove ${student.name} from the institute? Historical exam and fee records will be preserved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              try {
+                for (final bId in List<String>.from(student.assignedBatchIds)) {
+                  await _orgService.removeStudentFromBatch(
+                    orgId: widget.controller.orgId,
+                    batchId: bId,
+                    studentUid: student.uid,
+                  );
+                }
+                await _orgService.removeMember(
+                  orgId: widget.controller.orgId,
+                  memberUid: student.uid,
+                );
+                _filterData.refresh();
+                CustomSnackbar.showSuccess(
+                  context: parentCtx,
+                  title: 'Student Removed',
+                  message: '${student.name} removed from institute.',
+                );
+              } catch (e) {
+                CustomSnackbar.showError(
+                  context: parentCtx,
+                  title: 'Error',
+                  message: 'Failed to remove student: $e',
+                );
+              }
+            },
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -4550,6 +4777,13 @@ class _OwnerMoreTab extends StatelessWidget {
           icon: Icons.fact_check_outlined,
           color: const Color(0xFF0D9488),
           onTap: () => Get.toNamed(AppRoutes.attendanceOverview),
+        ),
+        _buildFeatureTile(
+          title: 'Scan Attendance QR',
+          subtitle: 'Scan student QR codes to record batch attendance',
+          icon: Icons.qr_code_scanner_rounded,
+          color: const Color(0xFF0F766E),
+          onTap: () => Get.toNamed(AppRoutes.attendanceQrScanner),
         ),
         _buildFeatureTile(
           title: 'Important Notices & Bulletins',

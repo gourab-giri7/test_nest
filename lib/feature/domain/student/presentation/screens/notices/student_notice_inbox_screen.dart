@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/services/tenant_path_resolver.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/notices/controller/student_notice_inbox_controller.dart';
 import 'package:test_nest/model/notice_model.dart';
 import 'package:test_nest/routes/app_routes.dart';
@@ -157,14 +158,8 @@ class _StudentNoticeInboxScreenState extends State<StudentNoticeInboxScreen> {
         builder: (context, controller, child) {
           return Scaffold(
             backgroundColor: AppColors.background,
-            appBar: AppBar(
-              title: const Text(
-                'Notice Board',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-              ),
-              elevation: 0,
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.text,
+            appBar: GlassAppBar(
+              title: 'Notice Board',
               actions: [
                 if (controller.unreadCount > 0)
                   TextButton.icon(

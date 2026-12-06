@@ -22,6 +22,7 @@ class ExamModel {
   final List<String> batches;
   final String? createdByRole;
   final String? orgId;
+  final bool isDraft;
 
   const ExamModel({
     required this.examId,
@@ -42,6 +43,7 @@ class ExamModel {
     this.subject,
     this.createdByRole,
     this.orgId,
+    this.isDraft = false,
   });
 
   factory ExamModel.fromJson(
@@ -137,6 +139,7 @@ class ExamModel {
       resultPublished: _toBool(
         json['result_published'] ?? details['result_published'],
       ),
+      isDraft: _toBool(json['is_draft'] ?? details['is_draft']),
       teacherId: resolvedTeacherId,
       teacherName: resolvedTeacherName,
       orgId: (json['org_id'] ??
@@ -237,6 +240,7 @@ class ExamModel {
     },
     'questions': questions.map((q) => q.toJson()).toList(),
     'result_published': resultPublished,
+    'is_draft': isDraft,
     'assigned_student_ids': assignedStudentIds,
   };
 
@@ -259,6 +263,7 @@ class ExamModel {
   /// This is intentionally calculated at read time instead of relying on a
   /// stored status value, so the UI cannot become stale when the date changes.
   String get status {
+    if (isDraft) return 'Draft';
     final start = examStart;
     final end = examEnd;
 
@@ -300,6 +305,11 @@ class ExamModel {
       });
     }
 
+    final hasExamBatchScope = batch.trim().isNotEmpty || batches.isNotEmpty;
+    final hasStudentBatchContext =
+        (assignedBatchIds != null && assignedBatchIds.isNotEmpty) ||
+        (studentBatch != null && studentBatch.trim().isNotEmpty);
+
     // Check assignedBatchIds if provided (for institute students)
     if (assignedBatchIds != null && assignedBatchIds.isNotEmpty) {
       final cleanExamBatch = batch.trim().toLowerCase();
@@ -308,8 +318,10 @@ class ExamModel {
         return true;
       }
       if (batches.isNotEmpty) {
-        return assignedBatchIds.any((bId) =>
-            batches.any((b) => b.trim().toLowerCase() == bId.trim().toLowerCase()));
+        if (assignedBatchIds.any((bId) =>
+            batches.any((b) => b.trim().toLowerCase() == bId.trim().toLowerCase()))) {
+          return true;
+        }
       }
     }
 
@@ -319,9 +331,14 @@ class ExamModel {
           batches.any((b) => b.trim().toLowerCase() == studentBatch.trim().toLowerCase())) {
         return true;
       }
-      if (batch.trim().isNotEmpty) {
-        return studentBatch.trim().toLowerCase() == batch.trim().toLowerCase();
+      if (batch.trim().isNotEmpty &&
+          studentBatch.trim().toLowerCase() == batch.trim().toLowerCase()) {
+        return true;
       }
+    }
+
+    if (hasExamBatchScope && hasStudentBatchContext) {
+      return false;
     }
 
     // Default to true if the exam is not restricted to specific IDs and no batch filter is specified
@@ -390,6 +407,8 @@ class ExamModel {
     String? teacherName,
     List<String>? batches,
     String? createdByRole,
+    String? orgId,
+    bool? isDraft,
   }) {
     return ExamModel(
       examId: examId ?? this.examId,
@@ -409,6 +428,8 @@ class ExamModel {
       teacherName: teacherName ?? this.teacherName,
       subject: subject ?? this.subject,
       createdByRole: createdByRole ?? this.createdByRole,
+      orgId: orgId ?? this.orgId,
+      isDraft: isDraft ?? this.isDraft,
     );
   }
 }

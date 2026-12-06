@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
@@ -9,25 +10,16 @@ class PrivacyPolicyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
+      appBar: GlassAppBar(
+        title: 'Privacy Policy',
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Get.back(),
         ),
-        title: const Text(
-          'Privacy Policy',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
       ),
-      body: SafeArea(
+      body: GlassBackdrop(
+        child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
@@ -141,6 +133,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

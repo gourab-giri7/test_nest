@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:test_nest/core/utils/theme/theme.dart';
 
 class CustomSnackbar {
   static void showSuccess({
@@ -11,7 +12,7 @@ class CustomSnackbar {
       context: context,
       title: title,
       message: message,
-      backgroundColor: const Color(0xFF10B981),
+      backgroundColor: AppColors.success,
       icon: Icons.check_circle_outline_rounded,
     );
   }
@@ -25,7 +26,7 @@ class CustomSnackbar {
       context: context,
       title: title,
       message: message,
-      backgroundColor: const Color(0xFFEF4444),
+      backgroundColor: AppColors.danger,
       icon: Icons.error_outline_rounded,
     );
   }
@@ -39,7 +40,7 @@ class CustomSnackbar {
       context: context,
       title: title,
       message: message,
-      backgroundColor: const Color(0xFF3B82F6),
+      backgroundColor: AppColors.primaryDark,
       icon: Icons.info_outline_rounded,
     );
   }

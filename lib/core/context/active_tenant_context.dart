@@ -45,7 +45,9 @@ class ActiveTenantContext extends ChangeNotifier {
   bool get isStudent => _activeRole == OrganizationRole.student;
   bool get isActive =>
       _activeStatus == OrganizationStatus.active || _activeStatus == null;
-  bool get isSuspended => _activeStatus == OrganizationStatus.suspended;
+  bool get isSuspended =>
+      _activeStatus == OrganizationStatus.suspended ||
+      _activeStatus == 'blocked';
   bool get hasMultipleOrgs => _memberships.length > 1;
 
   /// Returns a path resolver bound to this active tenant context.

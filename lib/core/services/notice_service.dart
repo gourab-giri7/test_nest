@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../feature/domain/teacher/data/models/student_model.dart';
 import '../../model/batch_model.dart';
@@ -73,6 +75,7 @@ class NoticeService {
   }
 
   /// Updates an existing notice in Firestore.
+  /// Published notices are permanently locked and cannot be edited.
   Future<NoticeModel> updateNotice({
     required TenantPathResolver resolver,
     required NoticeModel notice,
@@ -81,6 +84,17 @@ class NoticeService {
     validateAudience(notice);
 
     final docPath = resolver.noticeDocPath(notice.id, fallbackTeacherId);
+    final existingSnap = await _firestore.doc(docPath).get();
+    if (existingSnap.exists && existingSnap.data() != null) {
+      final existingStatus =
+          (existingSnap.data()!['status'] ?? '').toString().trim();
+      if (existingStatus == NoticeStatus.published) {
+        throw StateError(
+          'Published notices are permanently locked and cannot be edited.',
+        );
+      }
+    }
+
     final now = DateTime.now();
     final toSave = notice.copyWith(
       updatedAt: now,
@@ -93,7 +107,7 @@ class NoticeService {
     return toSave;
   }
 
-  /// Publishes a draft notice.
+  /// Publishes a draft notice. Once published, it is permanently locked.
   Future<NoticeModel> publishNotice({
     required TenantPathResolver resolver,
     required NoticeModel notice,
@@ -101,6 +115,9 @@ class NoticeService {
     required String updaterName,
     String? fallbackTeacherId,
   }) async {
+    if (notice.isPublished) {
+      throw StateError('Notice is already published and permanently locked.');
+    }
     validateAudience(notice);
 
     final now = DateTime.now();
@@ -120,6 +137,7 @@ class NoticeService {
   }
 
   /// Unpublishes an active notice back to draft status.
+  /// Blocked by the Permanent Lock Rule for published notices.
   Future<NoticeModel> unpublishNotice({
     required TenantPathResolver resolver,
     required NoticeModel notice,
@@ -127,6 +145,11 @@ class NoticeService {
     required String updaterName,
     String? fallbackTeacherId,
   }) async {
+    if (notice.isPublished) {
+      throw StateError(
+        'Published notices are permanently locked and cannot be unpublished.',
+      );
+    }
     final now = DateTime.now();
     final updated = notice.copyWith(
       status: NoticeStatus.draft,
@@ -142,7 +165,8 @@ class NoticeService {
     );
   }
 
-  /// Archives a notice.
+  /// Archives a draft notice.
+  /// Blocked by the Permanent Lock Rule for published notices.
   Future<NoticeModel> archiveNotice({
     required TenantPathResolver resolver,
     required NoticeModel notice,
@@ -150,6 +174,11 @@ class NoticeService {
     required String updaterName,
     String? fallbackTeacherId,
   }) async {
+    if (notice.isPublished) {
+      throw StateError(
+        'Published notices are permanently locked and cannot be archived.',
+      );
+    }
     final now = DateTime.now();
     final updated = notice.copyWith(
       status: NoticeStatus.archived,
@@ -166,13 +195,24 @@ class NoticeService {
     );
   }
 
-  /// Deletes a notice document permanently.
+  /// Deletes a draft/archived notice document permanently.
+  /// Published notices are permanently locked and cannot be deleted.
   Future<void> deleteNotice({
     required TenantPathResolver resolver,
     required String noticeId,
     String? fallbackTeacherId,
   }) async {
     final docPath = resolver.noticeDocPath(noticeId, fallbackTeacherId);
+    final existingSnap = await _firestore.doc(docPath).get();
+    if (existingSnap.exists && existingSnap.data() != null) {
+      final existingStatus =
+          (existingSnap.data()!['status'] ?? '').toString().trim();
+      if (existingStatus == NoticeStatus.published) {
+        throw StateError(
+          'Published notices are permanently locked and cannot be deleted.',
+        );
+      }
+    }
     await _firestore.doc(docPath).delete();
   }
 
@@ -306,7 +346,7 @@ class NoticeService {
   }
 
   /// Real-time stream of published notices targeted to a student.
-  /// Listens to real-time snapshots without requiring composite indexes.
+  /// Merges rules-compliant streams for all, batch, and student audiences.
   Stream<List<NoticeModel>> streamPublishedNoticesForStudent({
     required TenantPathResolver resolver,
     required String studentUid,
@@ -315,48 +355,101 @@ class NoticeService {
   }) {
     final path = resolver.noticesPath(fallbackTeacherId);
     final cleanStudentUid = studentUid.trim();
-    final cleanBatches = enrolledBatchIds
-        .map((b) => b.trim().toLowerCase())
+    final cleanBatchIds = enrolledBatchIds
+        .map((b) => b.trim())
         .where((b) => b.isNotEmpty)
-        .toSet();
+        .toList();
 
-    return _firestore
-        .collection(path)
-        .where('status', isEqualTo: NoticeStatus.published)
-        .snapshots()
-        .map((snapshot) {
-          final notices = <NoticeModel>[];
-          for (final doc in snapshot.docs) {
-            final model = NoticeModel.fromMap(doc.data(), doc.id);
-            if (!model.isPublished || model.isArchived) continue;
+    final controller = StreamController<List<NoticeModel>>.broadcast();
+    final subs = <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    final buckets = <String, Map<String, NoticeModel>>{};
 
-            // Target check:
-            if (model.audienceType == NoticeAudienceType.all) {
-              notices.add(model);
-            } else if (model.audienceType == NoticeAudienceType.batches) {
-              final matchesBatch = model.targetBatchIds.any((bId) {
-                final clean = bId.trim().toLowerCase();
-                return cleanBatches.contains(clean) ||
-                    model.targetBatchNames.any(
-                      (name) => cleanBatches.contains(name.trim().toLowerCase()),
-                    );
-              });
-              if (matchesBatch) notices.add(model);
-            } else if (model.audienceType == NoticeAudienceType.students) {
-              if (cleanStudentUid.isNotEmpty &&
-                  model.targetStudentIds.contains(cleanStudentUid)) {
-                notices.add(model);
+    void emitMerged() {
+      if (controller.isClosed) return;
+      final merged = <String, NoticeModel>{};
+      for (final bucket in buckets.values) {
+        merged.addAll(bucket);
+      }
+      final list = merged.values.toList()
+        ..sort((a, b) {
+          final dateA = a.publishedAt ?? a.createdAt;
+          final dateB = b.publishedAt ?? b.createdAt;
+          return dateB.compareTo(dateA);
+        });
+      controller.add(list);
+    }
+
+    void attachQuery(
+      String key,
+      Query<Map<String, dynamic>> query,
+    ) {
+      buckets[key] = {};
+      subs.add(
+        query.snapshots().listen(
+          (snapshot) {
+            final map = <String, NoticeModel>{};
+            for (final doc in snapshot.docs) {
+              final model = NoticeModel.fromMap(doc.data(), doc.id);
+              if (model.isPublished && !model.isArchived) {
+                map[doc.id] = model;
               }
             }
-          }
+            buckets[key] = map;
+            emitMerged();
+          },
+          onError: (_) {
+            buckets[key] = {};
+            emitMerged();
+          },
+        ),
+      );
+    }
 
-          notices.sort((a, b) {
-            final dateA = a.publishedAt ?? a.createdAt;
-            final dateB = b.publishedAt ?? b.createdAt;
-            return dateB.compareTo(dateA);
-          });
-          return notices;
-        });
+    controller.onListen = () {
+      // Stream 1: All-students notices
+      attachQuery(
+        'all',
+        _firestore
+            .collection(path)
+            .where('status', isEqualTo: NoticeStatus.published)
+            .where('audienceType', isEqualTo: NoticeAudienceType.all),
+      );
+
+      // Stream 2: Batch-targeted notices (chunked in groups of 10)
+      const int chunkSize = 10;
+      for (int i = 0; i < cleanBatchIds.length; i += chunkSize) {
+        final chunk = cleanBatchIds.skip(i).take(chunkSize).toList();
+        attachQuery(
+          'batches_$i',
+          _firestore
+              .collection(path)
+              .where('status', isEqualTo: NoticeStatus.published)
+              .where('audienceType', isEqualTo: NoticeAudienceType.batches)
+              .where('targetBatchIds', arrayContainsAny: chunk),
+        );
+      }
+
+      // Stream 3: Student-targeted notices
+      if (cleanStudentUid.isNotEmpty) {
+        attachQuery(
+          'student',
+          _firestore
+              .collection(path)
+              .where('status', isEqualTo: NoticeStatus.published)
+              .where('audienceType', isEqualTo: NoticeAudienceType.students)
+              .where('targetStudentIds', arrayContains: cleanStudentUid),
+        );
+      }
+    };
+
+    controller.onCancel = () async {
+      for (final sub in subs) {
+        await sub.cancel();
+      }
+      subs.clear();
+    };
+
+    return controller.stream;
   }
 
   /// Real-time stream of all notices for Admin or Teacher view.

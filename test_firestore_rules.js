@@ -1210,11 +1210,32 @@ async function main() {
     assert(res.status === 403, `Teacher publishing institute-wide notice must be rejected with 403, got ${res.status}`);
   });
 
-  await test('45. Phase 4: Teacher can edit their own notice', async () => {
-    const res = await updateDoc(teacherVerifiedToken, `organizations/${orgId}/notices/notice_teacher_01`, {
-      body: 'Updated: Complete problems 1 to 10 from chapter 4.'
+  await test('45. Phase 4: Teacher can edit their own DRAFT notice, but CANNOT edit a PUBLISHED notice', async () => {
+    // 1. Draft notice can be edited by creator teacher
+    await setDoc(teacherVerifiedToken, `organizations/${orgId}/notices/notice_teacher_draft_01`, {
+      id: 'notice_teacher_draft_01',
+      organizationId: orgId,
+      title: 'Mechanics Draft',
+      body: 'Initial draft',
+      category: 'class',
+      status: 'draft',
+      audienceType: 'batches',
+      targetBatchIds: ['batch_p2_01'],
+      targetBatchNames: ['Advanced Mechanics'],
+      targetStudentIds: [],
+      createdBy: teacherUid,
+      createdByName: 'Jane Doe'
+    });
+    const draftRes = await updateDoc(teacherVerifiedToken, `organizations/${orgId}/notices/notice_teacher_draft_01`, {
+      body: 'Updated draft body'
     }, ['body']);
-    assert(res.status === 200, `Teacher updating own notice should succeed with 200, got ${res.status}`);
+    assert(draftRes.status === 200, `Teacher updating own draft notice should succeed with 200, got ${draftRes.status}`);
+
+    // 2. Published notice is permanently locked (cannot be edited even by creator)
+    const pubRes = await updateDoc(teacherVerifiedToken, `organizations/${orgId}/notices/notice_teacher_01`, {
+      body: 'Attempted edit after publish'
+    }, ['body']);
+    assert(pubRes.status === 403, `Updating published notice must be rejected with 403, got ${pubRes.status}`);
   });
 
   await test('46. Phase 4: Teacher cannot edit another teacher\'s notice', async () => {
@@ -1366,7 +1387,7 @@ async function main() {
     assert(readRes.status === 403, `Outsider reading teacher draft notice must be rejected with 403, got ${readRes.status}`);
   });
 
-  await test('57. Phase 4: Unauthorized users cannot delete or alter notices', async () => {
+  await test('57. Phase 4: Unauthorized users cannot delete notices, and PUBLISHED notices are permanently locked against deletion', async () => {
     // Teacher attempts to delete admin notice
     const teacherDelRes = await deleteDoc(teacherVerifiedToken, `organizations/${orgId}/notices/notice_admin_01`);
     assert(teacherDelRes.status === 403, `Non-admin deleting notice must be rejected with 403, got ${teacherDelRes.status}`);
@@ -1375,9 +1396,25 @@ async function main() {
     const studentDelRes = await deleteDoc(studentToken, `organizations/${orgId}/notices/notice_admin_01`);
     assert(studentDelRes.status === 403, `Student deleting notice must be rejected with 403, got ${studentDelRes.status}`);
 
-    // Admin deletes own notice
-    const adminDelRes = await deleteDoc(adminToken, `organizations/${orgId}/notices/notice_admin_01`);
-    assert(adminDelRes.status === 200, `Admin deleting notice should succeed with 200, got ${adminDelRes.status}`);
+    // Admin CANNOT delete a published notice (Permanent Lock Rule)
+    const adminPubDelRes = await deleteDoc(adminToken, `organizations/${orgId}/notices/notice_admin_01`);
+    assert(adminPubDelRes.status === 403, `Admin deleting published notice must be rejected with 403, got ${adminPubDelRes.status}`);
+
+    // Admin CAN delete a draft notice
+    await setDoc(adminToken, `organizations/${orgId}/notices/notice_admin_draft_del`, {
+      id: 'notice_admin_draft_del',
+      organizationId: orgId,
+      title: 'Deletable Draft',
+      body: 'Temp',
+      category: 'general',
+      status: 'draft',
+      audienceType: 'all',
+      targetBatchIds: [],
+      createdBy: adminUid,
+      createdByName: 'Admin'
+    });
+    const adminDraftDelRes = await deleteDoc(adminToken, `organizations/${orgId}/notices/notice_admin_draft_del`);
+    assert(adminDraftDelRes.status === 200, `Admin deleting draft notice should succeed with 200, got ${adminDraftDelRes.status}`);
   });
 
   // ── Section 7: Phase 5 Student Performance Intelligence Tests ──────────────
@@ -1996,6 +2033,48 @@ async function main() {
 
     const readRes = await getDoc(suspendedTeacherToken, `organizations/${orgId}/students/std_unassigned_99`);
     assert(readRes.status === 403, `Suspended teacher reading student must be rejected with 403, got ${readRes.status}`);
+  });
+
+  await test('113. Production Validation: Suspended Student CANNOT read institute exams or notices', async () => {
+    const blockedStuUid = 'student_blocked_999';
+    const blockedStuToken = makeJwt(blockedStuUid, 'blocked.student@test.com', true);
+    await setDoc(adminToken, `organizations/${orgId}/members/${blockedStuUid}`, {
+      uid: blockedStuUid,
+      email: 'blocked.student@test.com',
+      name: 'Blocked Student',
+      role: 'student',
+      status: 'suspended'
+    });
+
+    const examRead = await getDoc(blockedStuToken, `organizations/${orgId}/exams/exam_perf_01`);
+    assert(examRead.status === 403, `Blocked student reading exam must be rejected with 403, got ${examRead.status}`);
+
+    const noticeRead = await getDoc(blockedStuToken, `organizations/${orgId}/notices/notice_admin_01`);
+    assert(noticeRead.status === 403, `Blocked student reading notice must be rejected with 403, got ${noticeRead.status}`);
+  });
+
+  await test('114. Production Validation: Teacher CANNOT write questions to another teacher\'s exam', async () => {
+    await setDoc(teacherVerifiedToken, `organizations/${orgId}/exams/exam_t1_owned`, {
+      exam_id: 'exam_t1_owned',
+      exam_name: 'Teacher 1 Owned Exam',
+      teacher_id: teacherUid,
+      batch: 'batch_p2_01',
+      full_marks: '50'
+    });
+
+    const ownWrite = await setDoc(teacherVerifiedToken, `organizations/${orgId}/exams/exam_t1_owned/questions/q1`, {
+      question: '2+2?',
+      options: ['3', '4', '5', '6'],
+      correct_option: 'B'
+    });
+    assert(ownWrite.status === 200, `Creator teacher writing question should succeed with 200, got ${ownWrite.status}`);
+
+    const otherTeacherWrite = await setDoc(wrongEmailToken, `organizations/${orgId}/exams/exam_t1_owned/questions/q2`, {
+      question: 'Hacked?',
+      options: ['A', 'B', 'C', 'D'],
+      correct_option: 'A'
+    });
+    assert(otherTeacherWrite.status === 403, `Other teacher writing question must be rejected with 403, got ${otherTeacherWrite.status}`);
   });
 
   console.log('\n================================================================');

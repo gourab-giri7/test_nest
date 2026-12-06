@@ -330,51 +330,82 @@ class ReviewPublishScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // Publish Button
+                // Publish & Save Draft Buttons
                 Consumer<Publishexamcontroller>(
-                  builder: (context, controller, child) => SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                  builder: (context, controller, child) => Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: (controller.isLoad || questions.isEmpty)
+                              ? null
+                              : () {
+                                  controller.publishExam(context, questions, false);
+                                },
+                          child: controller.isLoad
+                              ? const Center(
+                                  child: SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
+                                )
+                              : const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.rocket_launch_rounded, size: 20),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Publish Exam Now',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                         ),
                       ),
-                      onPressed: (controller.isLoad || questions.isEmpty)
-                          ? null
-                          : () {
-                              controller.publishExam(context, questions);
-                            },
-                      child: controller.isLoad
-                          ? const Center(
-                              child: SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              ),
-                            )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.rocket_launch_rounded, size: 20),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Publish Exam Now',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.primary),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                    ),
+                          ),
+                          onPressed: (controller.isLoad || questions.isEmpty)
+                              ? null
+                              : () {
+                                  controller.publishExam(context, questions, true);
+                                },
+                          icon: const Icon(Icons.save_as_outlined, size: 18),
+                          label: const Text(
+                            'Save as Draft',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 28),

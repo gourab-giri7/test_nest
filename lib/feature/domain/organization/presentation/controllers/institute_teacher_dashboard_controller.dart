@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/services/batch_and_join_code_service.dart';
@@ -9,6 +12,7 @@ import 'package:test_nest/model/batch_student_model.dart';
 import 'package:test_nest/model/exam_model.dart';
 import 'package:test_nest/model/notice_model.dart';
 import 'package:test_nest/model/organization_model.dart';
+import 'package:test_nest/routes/app_routes.dart';
 
 class TeacherAssignedStudent {
   final String studentUid;
@@ -352,16 +356,28 @@ class InstituteTeacherDashboardController extends ChangeNotifier {
           .collection('members')
           .doc(currentTeacherUid)
           .snapshots()
-          .listen((memberDoc) {
-            if (memberDoc.exists) {
-              final data = memberDoc.data() ?? {};
-              if (data['assignedBatchIds'] is List) {
-                _teacherAssignedBatchIds = (data['assignedBatchIds'] as List)
-                    .map((e) => e.toString().trim())
-                    .where((e) => e.isNotEmpty)
-                    .toSet();
-                _filterAssignedBatches();
-              }
+          .listen((memberDoc) async {
+            if (!memberDoc.exists) {
+              await _handleRevokedSession(
+                'Your teacher membership was removed by the Institute Owner.',
+              );
+              return;
+            }
+            final data = memberDoc.data() ?? {};
+            final memberStatus =
+                (data['status'] ?? 'active').toString().trim().toLowerCase();
+            if (memberStatus == 'suspended' || memberStatus == 'blocked') {
+              await _handleRevokedSession(
+                'Your teacher account has been blocked by the Institute Owner.',
+              );
+              return;
+            }
+            if (data['assignedBatchIds'] is List) {
+              _teacherAssignedBatchIds = (data['assignedBatchIds'] as List)
+                  .map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty)
+                  .toSet();
+              _filterAssignedBatches();
             }
           }, onError: (_) {});
 
@@ -538,6 +554,32 @@ class InstituteTeacherDashboardController extends ChangeNotifier {
       _firestore.collection('joinCodes').doc(code).set(joinData, SetOptions(merge: true)).catchError((_) {});
       _firestore.collection('joinCodes').doc(b.id).set(joinData, SetOptions(merge: true)).catchError((_) {});
       _firestore.collection('joinCodes').doc(b.id.toLowerCase()).set(joinData, SetOptions(merge: true)).catchError((_) {});
+    }
+  }
+
+  Future<void> _handleRevokedSession(String message) async {
+    _cancelSubscriptions();
+    _errorMessage = message;
+    notifyListeners();
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('isLogined', false);
+      await prefs.remove('role');
+      await prefs.remove('teacherData');
+    } catch (_) {}
+    tenantContext.clear();
+    if (Get.currentRoute != AppRoutes.login) {
+      Get.offAllNamed(AppRoutes.login);
+      Get.snackbar(
+        'Access Revoked',
+        message,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+      );
     }
   }
 

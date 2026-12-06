@@ -36,6 +36,12 @@ Future<void> main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  const useFirebaseEmulator = bool.fromEnvironment('USE_FIREBASE_EMULATOR');
+  if (useFirebaseEmulator) {
+    await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator('127.0.0.1', 8088);
+  }
+
   pref = await SharedPreferences.getInstance();
 
   final isLoggedIn = pref.getBool('isLogined') ?? false;
@@ -136,6 +142,15 @@ Future<void> main() async {
             .timeout(const Duration(milliseconds: 2000));
       } catch (e) {
         log('ActiveTenantContext init non-blocking timeout: $e');
+      }
+      if (activeTenantContext.isSuspended) {
+        await _clearLoginSession();
+        try {
+          await FirebaseAuth.instance.signOut();
+        } catch (_) {}
+        activeTenantContext.clear();
+        validLoggedIn = false;
+        restoredRole = '';
       }
     }
   }

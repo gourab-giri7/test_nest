@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/routes/app_routes.dart';
 
 class AboutAppScreen extends StatelessWidget {
@@ -10,25 +11,16 @@ class AboutAppScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
+      appBar: GlassAppBar(
+        title: 'About App',
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Get.back(),
         ),
-        title: const Text(
-          'About App',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
       ),
-      body: SafeArea(
+      body: GlassBackdrop(
+        child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -224,6 +216,7 @@ class AboutAppScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

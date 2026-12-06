@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/routes/app_routes.dart';
 
@@ -12,32 +13,25 @@ class RoleSelectionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          // Top decorative gradient header backdrop
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 290,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF1E1B4B),
-                    Color(0xFF312E81),
-                    Color(0xFF4F46E5),
-                  ],
-                ),
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(42),
-                  bottomRight: Radius.circular(42),
+      body: GlassBackdrop(
+        child: Stack(
+          children: [
+            // Soft Pastel Gradient Header Backdrop
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 270,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: AppGradients.primary,
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(38),
+                    bottomRight: Radius.circular(38),
+                  ),
                 ),
               ),
             ),
-          ),
 
           SafeArea(
             child: Align(
@@ -119,7 +113,7 @@ class RoleSelectionScreen extends StatelessWidget {
                           Color(0xFFEFF6FF),
                           Color(0xFFDBEAFE),
                         ],
-                        accentColor: const Color(0xFF2563EB),
+                        accentColor: AppColors.primaryDark,
                         icon: Icons.admin_panel_settings_rounded,
                         onTap: () {
                           final loginController = context.read<LoginController>();
@@ -149,7 +143,7 @@ class RoleSelectionScreen extends StatelessWidget {
                           Color(0xFFF0FDFA),
                           Color(0xFFCCFBF1),
                         ],
-                        accentColor: const Color(0xFF0D9488),
+                        accentColor: AppColors.mintDark,
                         icon: Icons.cast_for_education_rounded,
                         onTap: () {
                           final loginController = context.read<LoginController>();
@@ -178,7 +172,7 @@ class RoleSelectionScreen extends StatelessWidget {
                           Color(0xFFF5F3FF),
                           Color(0xFFEDE9FE),
                         ],
-                        accentColor: const Color(0xFF7C3AED),
+                        accentColor: AppColors.secondaryDark,
                         icon: Icons.school_rounded,
                         onTap: () {
                           final loginController = context.read<LoginController>();
@@ -247,6 +241,7 @@ class RoleSelectionScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

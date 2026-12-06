@@ -5,6 +5,7 @@ import 'package:test_nest/feature/domain/common/presentation/screen/about/about_
 import 'package:test_nest/feature/domain/common/presentation/screen/login/login_screen.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/privacy/privacy_policy_screen.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/attendance_overview_screen.dart';
+import 'package:test_nest/feature/domain/organization/presentation/screens/attendance_qr_scanner_screen.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/batch_attendance_screen.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/batch_teacher_assignment_screen.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/create_organization_screen.dart';
@@ -23,6 +24,7 @@ import 'package:test_nest/feature/domain/organization/presentation/screens/owner
 import 'package:test_nest/model/organization_model.dart';
 import 'package:test_nest/feature/domain/organization/presentation/screens/performance_overview_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/attendance/student_attendance_history_screen.dart';
+import 'package:test_nest/feature/domain/student/presentation/screens/attendance/student_attendance_qr_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/notices/student_notice_detail_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/notices/student_notice_inbox_screen.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/profile/student_profile_screen.dart';
@@ -567,6 +569,23 @@ class AppPages {
           fallbackTeacherId: teacherId,
         );
       },
+    ),
+    GetPage(
+      name: AppRoutes.attendanceQrScanner,
+      page: () {
+        final args = Get.arguments;
+        String? batchId;
+        if (args is Map<String, dynamic>) {
+          batchId = args['batchId']?.toString();
+        } else if (args is String) {
+          batchId = args;
+        }
+        return AttendanceQrScannerScreen(initialBatchId: batchId);
+      },
+    ),
+    GetPage(
+      name: AppRoutes.studentAttendanceQr,
+      page: () => const StudentAttendanceQrScreen(),
     ),
     GetPage(
       name: AppRoutes.attendanceOverview,

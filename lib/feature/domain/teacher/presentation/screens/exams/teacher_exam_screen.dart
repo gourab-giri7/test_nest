@@ -24,6 +24,34 @@ class TeacherExamsScreen extends StatelessWidget {
     final controller = context.read<TeacherExamController>();
     if (tData == null || examsToDelete.isEmpty || controller.isDeleting) return;
 
+    ActiveTenantContext? tenantCtx;
+    try {
+      tenantCtx = context.read<ActiveTenantContext>();
+    } catch (_) {}
+    final isInstitute =
+        tenantCtx != null &&
+        tenantCtx.isInstitute &&
+        tenantCtx.activeOrgId.isNotEmpty;
+    final isInstituteTeacher =
+        isInstitute && tenantCtx.isTeacher && !tenantCtx.isAdmin;
+    final effectiveUid =
+        FirebaseAuth.instance.currentUser?.uid.trim().isNotEmpty == true
+            ? FirebaseAuth.instance.currentUser!.uid.trim()
+            : tData.id.trim();
+
+    if (isInstituteTeacher &&
+        examsToDelete.any((e) => e.teacherId.trim() != effectiveUid)) {
+      if (context.mounted) {
+        customSnackbar(
+          context: context,
+          message: 'You can only delete exams created by you.',
+          color: Colors.red,
+          ico: Icons.block_rounded,
+        );
+      }
+      return;
+    }
+
     final isSingle = examsToDelete.length == 1;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -62,6 +90,7 @@ class TeacherExamsScreen extends StatelessWidget {
       await ExamFirestoreService.deleteExams(
         teacherId: tData.id,
         examIds: examsToDelete.map((e) => e.examId).toList(),
+        orgId: isInstitute ? tenantCtx!.activeOrgId : null,
       );
 
       controller.clearSelection();

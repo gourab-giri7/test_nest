@@ -9,6 +9,7 @@ import 'package:test_nest/feature/domain/organization/presentation/controllers/b
 import 'package:test_nest/feature/domain/teacher/data/models/student_model.dart';
 import 'package:test_nest/model/attendance_model.dart';
 import 'package:test_nest/model/batch_model.dart';
+import 'package:test_nest/routes/app_routes.dart';
 
 class BatchAttendanceScreen extends StatefulWidget {
   final String? initialBatchId;
@@ -109,6 +110,104 @@ class _BatchAttendanceScreenState extends State<BatchAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ActiveTenantContext? tenantCtx;
+    try {
+      tenantCtx = context.watch<ActiveTenantContext>();
+    } catch (_) {}
+
+    final isRestrictedInstituteTeacher =
+        tenantCtx != null &&
+        tenantCtx.isInstitute &&
+        tenantCtx.isTeacher &&
+        !tenantCtx.isAdmin;
+
+    if (isRestrictedInstituteTeacher) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: const Text(
+            'Mark Attendance',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          ),
+          elevation: 0,
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.text,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 32,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Manual Attendance is Owner-Only',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Teachers can mark student attendance by scanning the student\'s personal Attendance QR code.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Get.offNamed(
+                          AppRoutes.attendanceQrScanner,
+                          arguments: {'batchId': widget.initialBatchId},
+                        );
+                      },
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      label: const Text('Open QR Attendance Scanner'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return ChangeNotifierProvider<BatchAttendanceController>.value(
       value: _controller,
       child: Consumer<BatchAttendanceController>(

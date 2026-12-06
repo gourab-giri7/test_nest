@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/routes/app_routes.dart';
 
@@ -105,54 +107,15 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.sizeOf(context);
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81)],
-          ),
-        ),
+      backgroundColor: AppColors.background,
+      body: GlassBackdrop(
+        orbColors: const [
+          AppColors.primary,
+          AppColors.secondary,
+          AppColors.mint,
+        ],
         child: Stack(
           children: [
-            // Ambient glowing orbs
-            Positioned(
-              top: -size.width * 0.25,
-              right: -size.width * 0.2,
-              child: Container(
-                width: size.width * 0.85,
-                height: size.width * 0.85,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF6366F1).withOpacity(0.32),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -size.width * 0.3,
-              left: -size.width * 0.2,
-              child: Container(
-                width: size.width * 0.9,
-                height: size.width * 0.9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF0EA5E9).withOpacity(0.22),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // Subtle floating glass badges
             Positioned(
               top: 90,
@@ -170,16 +133,13 @@ class _SplashScreenState extends State<SplashScreen>
               child: SafeArea(
                 child: IconButton(
                   tooltip: 'About App',
-                  icon: Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withOpacity(0.12)),
-                    ),
+                  icon: GlassContainer(
+                    padding: const EdgeInsets.all(8),
+                    borderRadius: 12,
+                    opacity: 0.78,
                     child: const Icon(
                       Icons.info_outline_rounded,
-                      color: Colors.white,
+                      color: AppColors.primaryDark,
                       size: 20,
                     ),
                   ),
@@ -214,8 +174,8 @@ class _SplashScreenState extends State<SplashScreen>
 
             SafeArea(
               child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
                   child: FadeTransition(
                     opacity: _fadeAnimation,
                     child: ScaleTransition(
@@ -223,26 +183,13 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Elevated Glassmorphic Logo Container
-                          Container(
-                            width: 156,
-                            height: 156,
-                            padding: const EdgeInsets.all(22),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(40),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.22),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.28),
-                                  blurRadius: 36,
-                                  offset: const Offset(0, 18),
-                                ),
-                              ],
-                            ),
+                          // Elevated Frosted Glass Logo Container
+                          GlassContainer(
+                            width: 144,
+                            height: 144,
+                            padding: const EdgeInsets.all(20),
+                            borderRadius: 36,
+                            opacity: 0.84,
                             child: Image.asset(
                               'assets/images/appLogo.png',
                               fit: BoxFit.contain,
@@ -251,38 +198,34 @@ class _SplashScreenState extends State<SplashScreen>
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, __, ___) => const Icon(
                                   Icons.school_rounded,
-                                  size: 72,
-                                  color: Colors.white,
+                                  size: 68,
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 26),
 
                           // Brand Pill Badge
-                          Container(
+                          GlassContainer(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 6,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.16),
-                              ),
-                            ),
+                            borderRadius: 30,
+                            opacity: 0.85,
+                            tintColor: AppColors.primarySoft,
                             child: const Text(
                               'SMART COACHING & EXAM PLATFORM',
                               style: TextStyle(
-                                color: Color(0xFFC7D2FE),
+                                color: AppColors.primaryDark,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 1.6,
+                                letterSpacing: 1.5,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
 
                           // Test Nest Two-Tone Title
                           RichText(
@@ -291,8 +234,8 @@ class _SplashScreenState extends State<SplashScreen>
                                 TextSpan(
                                   text: 'Test ',
                                   style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 42,
+                                    color: AppColors.text,
+                                    fontSize: 40,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -1.0,
                                   ),
@@ -300,8 +243,8 @@ class _SplashScreenState extends State<SplashScreen>
                                 TextSpan(
                                   text: 'Nest',
                                   style: TextStyle(
-                                    color: Color(0xFF38BDF8),
-                                    fontSize: 42,
+                                    color: AppColors.primary,
+                                    fontSize: 40,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -1.0,
                                   ),
@@ -312,18 +255,18 @@ class _SplashScreenState extends State<SplashScreen>
                           const SizedBox(height: 8),
 
                           // Slogan
-                          Text(
+                          const Text(
                             'Learn  •  Assess  •  Excel',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.74),
-                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              letterSpacing: 2.2,
+                              letterSpacing: 2.0,
                             ),
                           ),
-                          const SizedBox(height: 56),
+                          const SizedBox(height: 48),
 
-                          // Modern Progress Bar
+                          // Modern Pastel Progress Bar
                           AnimatedBuilder(
                             animation: _progressAnimation,
                             builder: (context, child) {
@@ -333,10 +276,10 @@ class _SplashScreenState extends State<SplashScreen>
                               return Column(
                                 children: [
                                   Container(
-                                    height: 6,
+                                    height: 7,
                                     width: min(size.width * 0.64, 240),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.14),
+                                      color: AppColors.border,
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     alignment: Alignment.centerLeft,
@@ -345,20 +288,14 @@ class _SplashScreenState extends State<SplashScreen>
                                           .clamp(0.06, 1.0),
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFF38BDF8),
-                                              Color(0xFF818CF8),
-                                            ],
-                                          ),
+                                          gradient: AppGradients.primary,
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(
-                                                0xFF38BDF8,
-                                              ).withOpacity(0.5),
+                                              color: AppColors.primary
+                                                  .withValues(alpha: 0.35),
                                               blurRadius: 10,
                                             ),
                                           ],
@@ -369,11 +306,11 @@ class _SplashScreenState extends State<SplashScreen>
                                   const SizedBox(height: 14),
                                   Text(
                                     'Initializing workspace... $pct%',
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.65),
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 0.4,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.3,
                                     ),
                                   ),
                                 ],
@@ -404,15 +341,16 @@ class _FloatingBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Transform.rotate(
       angle: angle,
-      child: Container(
+      child: GlassContainer(
         width: 52,
         height: 52,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+        borderRadius: 16,
+        opacity: 0.72,
+        child: Icon(
+          icon,
+          color: AppColors.primary.withValues(alpha: 0.45),
+          size: 24,
         ),
-        child: Icon(icon, color: Colors.white.withOpacity(0.22), size: 26),
       ),
     );
   }

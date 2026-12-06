@@ -247,7 +247,9 @@ class OrganizationService {
     await batch.commit();
   }
 
-  /// Removes a member from an organization.
+  /// Removes a member from an organization safely.
+  /// Unassigns any batch teacher relationships while preserving historical
+  /// exams, submissions, and salary/fee records.
   Future<void> removeMember({
     required String orgId,
     required String memberUid,
@@ -263,6 +265,25 @@ class OrganizationService {
         .doc(memberUid)
         .collection('memberships')
         .doc(orgId);
+
+    // Unassign from any batches where this member is listed as a teacher
+    try {
+      final batchesSnap = await _firestore
+          .collection('organizations')
+          .doc(orgId)
+          .collection('batches')
+          .get();
+      for (final bDoc in batchesSnap.docs) {
+        final data = bDoc.data();
+        final rawIds = data['assigned_teacher_ids'] ?? data['assignedTeacherIds'];
+        if (rawIds is List && rawIds.contains(memberUid)) {
+          batch.update(bDoc.reference, {
+            'assigned_teacher_ids': FieldValue.arrayRemove([memberUid]),
+            'assignedTeacherIds': FieldValue.arrayRemove([memberUid]),
+          });
+        }
+      }
+    } catch (_) {}
 
     batch.delete(memberRef);
     batch.delete(userMembershipRef);
@@ -1118,6 +1139,12 @@ class OrganizationService {
             options: Firebase.app().options,
           );
           final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
+          const useFirebaseEmulator = bool.fromEnvironment(
+            'USE_FIREBASE_EMULATOR',
+          );
+          if (useFirebaseEmulator) {
+            await secondaryAuth.useAuthEmulator('127.0.0.1', 9099);
+          }
           final cred = await secondaryAuth.createUserWithEmailAndPassword(
             email: cleanEmail,
             password: cleanPassword,

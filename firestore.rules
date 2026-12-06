@@ -46,9 +46,11 @@ service cloud.firestore {
 
     function isOrgMember(orgId) {
       return isAuthenticated() && (
-        exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) ||
         (exists(/databases/$(database)/documents/organizations/$(orgId)) &&
-         get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid)
+         get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid) ||
+        (exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+         (!('status' in get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data) ||
+          get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'))
       );
     }
 
@@ -64,11 +66,16 @@ service cloud.firestore {
 
     function isOrgStudent(orgId) {
       return isAuthenticated() && (
-        exists(/databases/$(database)/documents/organizations/$(orgId)/students/$(request.auth.uid)) ||
-        (exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'student') ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(orgId)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(orgId)).data.role == 'student')
+        (!exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) ||
+         !('status' in get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data) ||
+         get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active') &&
+        (
+          exists(/databases/$(database)/documents/organizations/$(orgId)/students/$(request.auth.uid)) ||
+          (exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'student') ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(orgId)) &&
+           get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(orgId)).data.role == 'student')
+        )
       );
     }
 
@@ -351,7 +358,10 @@ service cloud.firestore {
 
         match /questions/{questionId} {
           allow read: if isOrgAdmin(orgId) || isOrgMember(orgId) || isOrgStudent(orgId);
-          allow write: if isOrgTeacher(orgId);
+          allow write: if isOrgAdmin(orgId) || (
+            isOrgTeacher(orgId) &&
+            get(/databases/$(database)/documents/organizations/$(orgId)/exams/$(examId)).data.teacher_id == request.auth.uid
+          );
         }
 
         // Answer keys — teacher/admin ONLY (NEVER expose to students)
@@ -470,7 +480,8 @@ service cloud.firestore {
            )
           );
 
-        allow update: if isOrgAdmin(orgId) ||
+        allow update: if resource.data.status != 'published' && (
+          isOrgAdmin(orgId) ||
           (isOrgTeacher(orgId) &&
            resource.data.createdBy == request.auth.uid &&
            request.resource.data.createdBy == request.auth.uid &&
@@ -486,10 +497,10 @@ service cloud.firestore {
                   get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.assignedBatchIds.hasAll(request.resource.data.targetBatchIds))
                )
                : true
-           )
-          );
+           ))
+        );
 
-        allow delete: if isOrgAdmin(orgId);
+        allow delete: if resource.data.status != 'published' && isOrgAdmin(orgId);
       }
 
       // Fee Records subcollection under organization (Owner/Admin managed, Student read-only for own records)
@@ -593,9 +604,14 @@ service cloud.firestore {
     // Teacher Root Profile and Subcollections: user/{teacherId}
     // -------------------------------------------------------------------------
     match /user/{teacherId} {
-      // Only authenticated teacher can manage their own profile; students can read teacher basic info
+      // Only authenticated teacher can manage their own profile, or an Org Admin can provision a teacher profile for their org
       allow read: if isAuthenticated();
-      allow write: if isTeacher(teacherId);
+      allow create, update: if isTeacher(teacherId) || (
+        isAuthenticated() &&
+        request.resource.data.role == 'teacher' &&
+        ('orgId' in request.resource.data && request.resource.data.orgId is string && isOrgAdmin(request.resource.data.orgId))
+      );
+      allow delete: if isTeacher(teacherId);
 
       // Batches sub-collection
       match /batches/{batchId} {
@@ -726,7 +742,8 @@ service cloud.firestore {
             ))
           )
         );
-        allow create, update, delete: if isTeacher(teacherId);
+        allow create: if isTeacher(teacherId);
+        allow update, delete: if isTeacher(teacherId) && resource.data.status != 'published';
       }
     }
   }

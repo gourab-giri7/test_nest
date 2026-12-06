@@ -61,8 +61,10 @@ abstract class AppRoutes {
 
   // Attendance Management (Phase 3)
   static const batchAttendance = '/attendance/mark';
+  static const attendanceQrScanner = '/attendance/scan-qr';
   static const attendanceOverview = '/attendance/overview';
   static const studentAttendanceHistory = '/attendance/student-history';
+  static const studentAttendanceQr = '/student/attendance-qr';
 
   // Notice System (Phase 4)
   static const noticeList = '/notices';

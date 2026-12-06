@@ -42,16 +42,29 @@ class ExamFirestoreService {
   static Future<void> deleteExams({
     required String teacherId,
     required List<String> examIds,
+    String? orgId,
   }) async {
     if (examIds.isEmpty) return;
-    final examsRef = exams(teacherId);
+    final cleanTeacherId = teacherId.trim();
 
     // Perform deletions in chunks
     for (int i = 0; i < examIds.length; i += 400) {
       final chunk = examIds.skip(i).take(400);
       final batch = db.batch();
-      for (final id in chunk) {
-        batch.delete(examsRef.doc(id.trim()));
+      if (cleanTeacherId.isNotEmpty) {
+        final examsRef = exams(cleanTeacherId);
+        for (final id in chunk) {
+          batch.delete(examsRef.doc(id.trim()));
+        }
+      }
+      if (orgId != null && orgId.trim().isNotEmpty) {
+        final orgExamsRef = db
+            .collection('organizations')
+            .doc(orgId.trim())
+            .collection('exams');
+        for (final id in chunk) {
+          batch.delete(orgExamsRef.doc(id.trim()));
+        }
       }
       await batch.commit();
     }

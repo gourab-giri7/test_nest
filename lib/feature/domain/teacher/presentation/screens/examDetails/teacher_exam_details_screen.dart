@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -50,9 +51,23 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
             (widget.exam.orgId != null && widget.exam.orgId!.isNotEmpty)) &&
         orgId.isNotEmpty;
 
+    final isInstituteTeacher =
+        tenantCtx != null &&
+        tenantCtx.isInstitute &&
+        tenantCtx.isTeacher &&
+        !tenantCtx.isAdmin;
+    final currentAuthUid =
+        FirebaseAuth.instance.currentUser?.uid.trim().isNotEmpty == true
+            ? FirebaseAuth.instance.currentUser!.uid.trim()
+            : (teacherData?.id.trim() ?? '');
+
     final effectiveTeacherId = widget.exam.teacherId.trim().isNotEmpty
         ? widget.exam.teacherId.trim()
         : (teacherData?.id.trim() ?? '');
+
+    final canManageExam =
+        !isInstituteTeacher ||
+        widget.exam.teacherId.trim() == currentAuthUid;
 
     if (!isInstitute && effectiveTeacherId.isEmpty) {
       return const Scaffold(
@@ -181,7 +196,11 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                                     vertical: 12,
                                   ),
                                   children: [
-                                    _header(currentExam, examRef),
+                                    _header(
+                                      currentExam,
+                                      examRef,
+                                      canManage: canManageExam,
+                                    ),
                                     const SizedBox(height: 14),
                                     _metricsSummary(
                                       assignedCount: assignedIds.length,
@@ -189,17 +208,19 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                                       unsubmittedCount: unsubmittedList.length,
                                     ),
                                     const SizedBox(height: 14),
-                                    _assignedStudentsCard(
-                                      context,
-                                      examRef,
-                                      currentExam,
-                                    ),
+                                    if (canManageExam)
+                                      _assignedStudentsCard(
+                                        context,
+                                        examRef,
+                                        currentExam,
+                                      ),
                                     const SizedBox(height: 16),
                                     _tabSection(
                                       submittedList: submittedList,
                                       unsubmittedList: unsubmittedList,
                                       currentExam: currentExam,
                                       examRef: examRef,
+                                      canManage: canManageExam,
                                     ),
                                   ],
                                 ),
@@ -219,7 +240,11 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
     );
   }
 
-  Widget _header(ExamModel e, DocumentReference<Map<String, dynamic>> ref) {
+  Widget _header(
+    ExamModel e,
+    DocumentReference<Map<String, dynamic>> ref, {
+    required bool canManage,
+  }) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -365,7 +390,7 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
               Switch(
                 value: e.resultPublished,
                 activeColor: AppColors.success,
-                onChanged: (val) async {
+                onChanged: canManage ? (val) async {
                   final updatePayload = {
                     'result_published': val,
                     if (val)
@@ -416,10 +441,72 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                       }
                     } catch (_) {}
                   }
-                },
+                } : null,
               ),
             ],
           ),
+          if (!canManage) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Read-only view: Created by ${e.teacherName.isNotEmpty ? e.teacherName : "another educator"}. Only the creator or Institute Owner can edit or publish results.',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+              ),
+            ),
+          ],
+          if (e.isDraft && canManage) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.success,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.rocket_launch_rounded, size: 18),
+                label: const Text('Publish Draft Exam'),
+                onPressed: () async {
+                  final draftPayload = {
+                    'is_draft': false,
+                    'published_at': FieldValue.serverTimestamp(),
+                  };
+                  try {
+                    await ref.update(draftPayload);
+                  } catch (_) {}
+                  final examTeacherId = e.teacherId.trim().isNotEmpty
+                      ? e.teacherId.trim()
+                      : (teacherData?.id.trim() ?? '');
+                  if (examTeacherId.isNotEmpty) {
+                    try {
+                      await FirebaseFirestore.instance
+                          .collection('user')
+                          .doc(examTeacherId)
+                          .collection('exams')
+                          .doc(e.examId)
+                          .update(draftPayload);
+                    } catch (_) {}
+                  }
+                  final effectiveOrgId = e.orgId ?? widget.exam.orgId;
+                  if (effectiveOrgId != null && effectiveOrgId.isNotEmpty) {
+                    try {
+                      await FirebaseFirestore.instance
+                          .collection('organizations')
+                          .doc(effectiveOrgId)
+                          .collection('exams')
+                          .doc(e.examId)
+                          .update(draftPayload);
+                    } catch (_) {}
+                  }
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -655,6 +742,7 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
     required List<StudentModel> unsubmittedList,
     required ExamModel currentExam,
     required DocumentReference<Map<String, dynamic>> examRef,
+    required bool canManage,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -688,7 +776,12 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                   controller: _tabController,
                   children: [
                     // Tab 1: Submitted Students
-                    _buildSubmittedTab(submittedList, currentExam, examRef),
+                    _buildSubmittedTab(
+                      submittedList,
+                      currentExam,
+                      examRef,
+                      canManage: canManage,
+                    ),
 
                     // Tab 2: Pending/Unsubmitted Students
                     _buildUnsubmittedTab(unsubmittedList),
@@ -708,8 +801,9 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
   Widget _buildSubmittedTab(
     List<Map<String, dynamic>> submissions,
     ExamModel exam,
-    DocumentReference<Map<String, dynamic>> examRef,
-  ) {
+    DocumentReference<Map<String, dynamic>> examRef, {
+    required bool canManage,
+  }) {
     if (submissions.isEmpty) {
       return _empty('No students have submitted this exam yet.');
     }
@@ -829,47 +923,94 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: () => _reassignStudent(
-                          context,
-                          examRef,
-                          exam,
-                          studentId,
-                          studentName,
-                          d,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                      if (canManage) ...[
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => _showEditScoreDialog(
+                            context,
+                            examRef,
+                            exam,
+                            studentId,
+                            studentName,
+                            d,
                           ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.refresh,
-                                size: 11,
-                                color: Color(0xFFB45309),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
                               ),
-                              SizedBox(width: 2),
-                              Text(
-                                'Reassign',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Color(0xFFB45309),
-                                  fontWeight: FontWeight.bold,
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 11,
+                                  color: Color(0xFF047857),
                                 ),
-                              ),
-                            ],
+                                SizedBox(width: 2),
+                                Text(
+                                  'Edit',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFF047857),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => _reassignStudent(
+                            context,
+                            examRef,
+                            exam,
+                            studentId,
+                            studentName,
+                            d,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.refresh,
+                                  size: 11,
+                                  color: Color(0xFFB45309),
+                                ),
+                                SizedBox(width: 2),
+                                Text(
+                                  'Reassign',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFFB45309),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 6),
                       InkWell(
                         onTap: () => _showAttemptHistoryDialog(
@@ -1409,6 +1550,162 @@ class _TeacherExamDetailsScreenState extends State<TeacherExamDetailsScreen>
           ),
         );
       },
+    );
+  }
+
+  Future<void> _showEditScoreDialog(
+    BuildContext context,
+    DocumentReference<Map<String, dynamic>> examRef,
+    ExamModel exam,
+    String studentId,
+    String studentName,
+    Map<String, dynamic> submissionData,
+  ) async {
+    final currentScore = (submissionData['score'] ?? 0).toString();
+    final maxMarks = double.tryParse(exam.fullMarks) ?? 100.0;
+    final scoreCtrl = TextEditingController(text: currentScore);
+    final reasonCtrl = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Correct Score: $studentName'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Current Score: $currentScore / ${exam.fullMarks}',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: scoreCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'New Score (Max: ${exam.fullMarks})',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Reason for Correction *',
+                hintText: 'e.g. Manual re-evaluation of Q4',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final newScore = double.tryParse(scoreCtrl.text.trim());
+              final reason = reasonCtrl.text.trim();
+              if (newScore == null || newScore < 0 || newScore > maxMarks) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Enter a valid score between 0 and ${exam.fullMarks}.',
+                    ),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+              if (reason.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please enter a reason for the score change.'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              Navigator.pop(dialogCtx);
+              final editor = FirebaseAuth.instance.currentUser;
+              final editorUid = editor?.uid ?? teacherData?.id ?? 'admin';
+              final editorName =
+                  editor?.displayName ?? teacherData?.name ?? 'Admin';
+              final formattedScore = newScore % 1 == 0
+                  ? newScore.toInt()
+                  : double.parse(newScore.toStringAsFixed(2));
+
+              final historyEntry = {
+                'previous_score': submissionData['score'] ?? 0,
+                'new_score': formattedScore,
+                'edited_by': editorUid,
+                'edited_by_name': editorName,
+                'edited_at': Timestamp.now(),
+                'reason': reason,
+              };
+
+              final payload = {
+                'score': formattedScore,
+                'corrected_by': editorUid,
+                'corrected_by_name': editorName,
+                'corrected_at': FieldValue.serverTimestamp(),
+                'result_history': FieldValue.arrayUnion([historyEntry]),
+              };
+
+              try {
+                await examRef
+                    .collection('submissions')
+                    .doc(studentId)
+                    .set(payload, SetOptions(merge: true));
+
+                final examTeacherId = exam.teacherId.trim().isNotEmpty
+                    ? exam.teacherId.trim()
+                    : (teacherData?.id.trim() ?? '');
+                if (examTeacherId.isNotEmpty) {
+                  try {
+                    await FirebaseFirestore.instance
+                        .collection('user')
+                        .doc(examTeacherId)
+                        .collection('exams')
+                        .doc(exam.examId)
+                        .collection('submissions')
+                        .doc(studentId)
+                        .set(payload, SetOptions(merge: true));
+                  } catch (_) {}
+                }
+
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Score updated to $formattedScore and change history recorded.',
+                      ),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to update score: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Save Score'),
+          ),
+        ],
+      ),
     );
   }
 

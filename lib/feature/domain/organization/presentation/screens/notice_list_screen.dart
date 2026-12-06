@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/services/tenant_path_resolver.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/organization/presentation/controllers/notice_management_controller.dart';
 import 'package:test_nest/model/notice_model.dart';
 import 'package:test_nest/routes/app_routes.dart';
@@ -125,17 +126,11 @@ class _NoticeListScreenState extends State<NoticeListScreen>
         builder: (context, controller, child) {
           return Scaffold(
             backgroundColor: AppColors.background,
-            appBar: AppBar(
-              title: const Text(
-                'Notices & Announcements',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-              ),
-              elevation: 0,
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.text,
+            appBar: GlassAppBar(
+              title: 'Notices & Announcements',
               bottom: TabBar(
                 controller: _tabController,
-                labelColor: AppColors.primary,
+                labelColor: AppColors.primaryDark,
                 unselectedLabelColor: AppColors.textMuted,
                 indicatorColor: AppColors.primary,
                 labelStyle: const TextStyle(

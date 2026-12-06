@@ -233,6 +233,21 @@ class LoginController extends ChangeNotifier {
                     fallbackName: studentData?.name,
                     fallbackEmail: FirebaseAuth.instance.currentUser?.email,
                   );
+                  if (tenantCtx.isSuspended && context.mounted) {
+                    await FirebaseAuth.instance.signOut();
+                    tenantCtx.clear();
+                    isLogined = false;
+                    ispressed = false;
+                    notifyListeners();
+                    customSnackbar(
+                      context: context,
+                      message:
+                          "Your student account has been blocked by the Institute Owner. Please contact your administrator.",
+                      color: Colors.red,
+                      ico: Icons.block_rounded,
+                    );
+                    return;
+                  }
                 }
               } catch (e) {
                 log('Failed to init tenant context on student login: $e');

@@ -22,6 +22,7 @@ class Publishexamcontroller extends ChangeNotifier {
   Future<void> publishExam(
     BuildContext context, [
     List<QAModel>? explicitQuestions,
+    bool asDraft = false,
   ]) async {
     final tData = teacherData;
     final details = examDetails;
@@ -154,6 +155,7 @@ class Publishexamcontroller extends ChangeNotifier {
         teacherName: creatorName,
         createdByRole: details.creatorRole ?? 'Teacher',
         orgId: isInstitute ? tenantCtx!.activeOrgId : null,
+        isDraft: asDraft,
       );
 
       await teacherRef.collection('exams').doc(examId).set(exam.toJson());

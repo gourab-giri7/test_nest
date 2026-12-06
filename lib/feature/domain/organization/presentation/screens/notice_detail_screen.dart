@@ -105,126 +105,133 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
           backgroundColor: Colors.white,
           foregroundColor: AppColors.text,
           actions: [
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit Notice',
-              onPressed: () {
-                Get.toNamed(
-                  AppRoutes.noticeEditor,
-                  arguments: _currentNotice,
-                )?.then((val) {
-                  if (val is NoticeModel) {
-                    _data.setNotice(val);
-                  }
-                });
-              },
-            ),
             Consumer<_NoticeDetailData>(
-              builder: (_, data, __) => PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert),
-                onSelected: (val) async {
-                  if (val == 'publish') {
-                    _data.setLoading(true);
-                    try {
-                      final updated = await _service.publishNotice(
-                        resolver: _getResolver(),
-                        notice: _currentNotice,
-                        updaterUid: updaterUid,
-                        updaterName: updaterName,
-                        fallbackTeacherId: widget.fallbackTeacherId,
-                      );
-                      _data.setNotice(updated);
-                    } catch (_) {
-                      _data.setLoading(false);
-                    }
-                  } else if (val == 'unpublish') {
-                    _data.setLoading(true);
-                    try {
-                      final updated = await _service.unpublishNotice(
-                        resolver: _getResolver(),
-                        notice: _currentNotice,
-                        updaterUid: updaterUid,
-                        updaterName: updaterName,
-                        fallbackTeacherId: widget.fallbackTeacherId,
-                      );
-                      _data.setNotice(updated);
-                    } catch (_) {
-                      _data.setLoading(false);
-                    }
-                  } else if (val == 'archive') {
-                    _data.setLoading(true);
-                    try {
-                      final updated = await _service.archiveNotice(
-                        resolver: _getResolver(),
-                        notice: _currentNotice,
-                        updaterUid: updaterUid,
-                        updaterName: updaterName,
-                        fallbackTeacherId: widget.fallbackTeacherId,
-                      );
-                      _data.setNotice(updated);
-                    } catch (_) {
-                      _data.setLoading(false);
-                    }
-                  } else if (val == 'delete') {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Delete Notice'),
-                    content: const Text(
-                      'Are you sure you want to permanently delete this notice? This action cannot be undone.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel'),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.danger,
-                          foregroundColor: Colors.white,
+              builder: (_, data, __) {
+                if (data.currentNotice.isPublished) {
+                  return const Padding(
+                    padding: EdgeInsets.only(right: 12),
+                    child: Chip(
+                      avatar: Icon(Icons.lock_rounded, size: 14, color: Color(0xFF059669)),
+                      label: Text(
+                        'Locked',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF059669),
                         ),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Delete'),
                       ),
-                    ],
-                  ),
-                );
-                if (confirm == true) {
-                  await _service.deleteNotice(
-                    resolver: _getResolver(),
-                    noticeId: _currentNotice.id,
-                    fallbackTeacherId: widget.fallbackTeacherId,
+                      backgroundColor: Color(0xFFECFDF5),
+                      side: BorderSide(color: Color(0xFFA7F3D0)),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   );
-                  if (mounted) Get.back();
                 }
-              }
-            },
-            itemBuilder: (ctx) => [
-              if (_currentNotice.isDraft)
-                const PopupMenuItem(
-                  value: 'publish',
-                  child: Text('Publish Notice'),
-                )
-              else if (_currentNotice.isPublished)
-                const PopupMenuItem(
-                  value: 'unpublish',
-                  child: Text('Move to Drafts'),
-                ),
-              if (!_currentNotice.isArchived)
-                const PopupMenuItem(
-                  value: 'archive',
-                  child: Text('Archive Notice'),
-                ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'delete',
-                child: Text(
-                  'Delete Notice',
-                  style: TextStyle(color: AppColors.danger),
-                ),
-              ),
-            ],
-              ),
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: 'Edit Notice',
+                      onPressed: () {
+                        Get.toNamed(
+                          AppRoutes.noticeEditor,
+                          arguments: _currentNotice,
+                        )?.then((val) {
+                          if (val is NoticeModel) {
+                            _data.setNotice(val);
+                          }
+                        });
+                      },
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (val) async {
+                        if (val == 'publish') {
+                          _data.setLoading(true);
+                          try {
+                            final updated = await _service.publishNotice(
+                              resolver: _getResolver(),
+                              notice: _currentNotice,
+                              updaterUid: updaterUid,
+                              updaterName: updaterName,
+                              fallbackTeacherId: widget.fallbackTeacherId,
+                            );
+                            _data.setNotice(updated);
+                          } catch (_) {
+                            _data.setLoading(false);
+                          }
+                        } else if (val == 'archive') {
+                          _data.setLoading(true);
+                          try {
+                            final updated = await _service.archiveNotice(
+                              resolver: _getResolver(),
+                              notice: _currentNotice,
+                              updaterUid: updaterUid,
+                              updaterName: updaterName,
+                              fallbackTeacherId: widget.fallbackTeacherId,
+                            );
+                            _data.setNotice(updated);
+                          } catch (_) {
+                            _data.setLoading(false);
+                          }
+                        } else if (val == 'delete') {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Delete Notice'),
+                              content: const Text(
+                                'Are you sure you want to permanently delete this notice? This action cannot be undone.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.danger,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            await _service.deleteNotice(
+                              resolver: _getResolver(),
+                              noticeId: _currentNotice.id,
+                              fallbackTeacherId: widget.fallbackTeacherId,
+                            );
+                            if (mounted) Get.back();
+                          }
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        if (_currentNotice.isDraft)
+                          const PopupMenuItem(
+                            value: 'publish',
+                            child: Text('Publish Notice'),
+                          ),
+                        if (!_currentNotice.isArchived)
+                          const PopupMenuItem(
+                            value: 'archive',
+                            child: Text('Archive Notice'),
+                          ),
+                        const PopupMenuDivider(),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete Notice',
+                            style: TextStyle(color: AppColors.danger),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),

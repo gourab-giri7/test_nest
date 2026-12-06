@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/core/services/fee_service.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/dashboard_components.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/feature/domain/student/data/models/student_data_model.dart';
 import 'package:test_nest/feature/domain/student/presentation/screens/dashboard/controller/student_workspace_controller.dart';
@@ -19,9 +21,6 @@ import 'package:test_nest/main.dart';
 
 class StudentDashboardScreen extends StatelessWidget {
   const StudentDashboardScreen({super.key});
-
-  static const Color _muted = Color(0xFF64748B);
-  static const Color _surface = Colors.white;
 
   @override
   Widget build(BuildContext context) {
@@ -48,28 +47,59 @@ class StudentDashboardScreen extends StatelessWidget {
                 controller.switchTab(0);
               }
             },
-            child: Scaffold(
-              backgroundColor: AppColors.background,
+            child: AdaptiveGlassScaffold(
+              currentIndex: controller.currentTabIndex,
+              onDestinationSelected: controller.switchTab,
+              activeColor: AppColors.primary,
+              orbColors: const [
+                AppColors.primary,
+                AppColors.secondary,
+                AppColors.blush,
+              ],
+              destinations: const [
+                GlassNavItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Home',
+                ),
+                GlassNavItem(
+                  icon: Icons.assignment_outlined,
+                  activeIcon: Icons.assignment_rounded,
+                  label: 'Exams',
+                ),
+                GlassNavItem(
+                  icon: Icons.analytics_outlined,
+                  activeIcon: Icons.analytics_rounded,
+                  label: 'Results',
+                ),
+                GlassNavItem(
+                  icon: Icons.notifications_outlined,
+                  activeIcon: Icons.notifications_rounded,
+                  label: 'Notices',
+                ),
+                GlassNavItem(
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
+                  label: 'Profile',
+                ),
+              ],
               appBar: controller.currentTabIndex == 0
                   ? null
-                  : AppBar(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
-                      elevation: 0,
+                  : GlassAppBar(
                       leading: IconButton(
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 18,
+                        ),
                         onPressed: () => controller.switchTab(0),
                       ),
-                      title: Text(
-                        controller.currentTabIndex == 1
-                            ? 'My Exams'
-                            : controller.currentTabIndex == 2
-                                ? 'Exam Results'
-                                : controller.currentTabIndex == 3
-                                    ? 'Notices & Bulletins'
-                                    : 'Student Profile & Fees',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-                      ),
+                      title: controller.currentTabIndex == 1
+                          ? 'My Exams'
+                          : controller.currentTabIndex == 2
+                          ? 'Exam Results'
+                          : controller.currentTabIndex == 3
+                          ? 'Notices & Bulletins'
+                          : 'Student Profile & Fees',
                     ),
               body: SafeArea(
                 child: IndexedStack(
@@ -117,230 +147,238 @@ class _StudentHomeTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          _buildHeader(studentName),
+          _buildHeader(context, studentName),
+          const SizedBox(height: 14),
+          _buildPersonalStudyPass(context),
           const SizedBox(height: 16),
-          _buildMetricsGrid(),
-          const SizedBox(height: 20),
           _buildQuickActions(context),
-          const SizedBox(height: 20),
-          _buildUpcomingExamsSection(context),
-          const SizedBox(height: 20),
-          _buildAttendanceSnapshot(context),
-          const SizedBox(height: 20),
-          _buildRecentResultsSection(context),
-          const SizedBox(height: 20),
-          _buildRecentNoticesSection(context),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(String studentName) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-            child: Text(
-              studentName.isNotEmpty ? studentName[0].toUpperCase() : 'S',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF7C3AED),
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Welcome, $studentName 👋',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= AppBreakpoints.mobile) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF7C3AED).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        controller.orgName,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF7C3AED),
-                        ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _buildUpcomingExamsSection(context),
+                          const SizedBox(height: 18),
+                          _buildAttendanceSnapshot(context),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      '• Student Portal',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _buildRecentResultsSection(context),
+                          const SizedBox(height: 18),
+                          _buildRecentNoticesSection(context),
+                        ],
+                      ),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                tooltip: 'Notices',
-                icon: const Icon(Icons.notifications_outlined, color: Color(0xFF7C3AED)),
-                onPressed: () {
-                  controller.markAllNoticesAsRead();
-                  controller.switchTab(3);
-                },
-              ),
-              if (controller.hasUnreadNotices)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          IconButton(
-            tooltip: 'Profile',
-            icon: const Icon(Icons.person_outline, color: Color(0xFF7C3AED)),
-            onPressed: () => controller.switchTab(4),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildUpcomingExamsSection(context),
+                  const SizedBox(height: 18),
+                  _buildAttendanceSnapshot(context),
+                  const SizedBox(height: 18),
+                  _buildRecentResultsSection(context),
+                  const SizedBox(height: 18),
+                  _buildRecentNoticesSection(context),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMetricsGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final aspectRatio = constraints.maxWidth < 360 ? 1.35 : 1.55;
-        return GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: aspectRatio,
-          children: [
-            _buildMetricCard(
-              title: 'My Batches',
-              value: '${controller.activeBatchCount}',
-              icon: Icons.class_outlined,
-              color: const Color(0xFF3B82F6),
-            ),
-            _buildMetricCard(
-              title: 'Upcoming Exams',
-              value: '${controller.upcomingExams.length}',
-              icon: Icons.assignment_outlined,
-              color: const Color(0xFFF59E0B),
-            ),
-            _buildMetricCard(
-              title: 'Attendance',
-              value: controller.attendanceTotalCount > 0
-                  ? '${controller.attendancePercentage.toStringAsFixed(0)}%'
-                  : 'No records',
-              icon: Icons.fact_check_outlined,
-              color: const Color(0xFF10B981),
-            ),
-            _buildMetricCard(
-              title: 'Fee Balance',
-              value: '₹${controller.outstandingFeeAmount.toStringAsFixed(0)}',
-              icon: Icons.account_balance_wallet_outlined,
-              color: const Color(0xFF8B5CF6),
-            ),
-          ],
-        );
+  Widget _buildHeader(BuildContext context, String studentName) {
+    final batchLabel = controller.activeBatchCount == 1
+        ? '1 BATCH'
+        : '${controller.activeBatchCount} BATCHES';
+    return DashboardWelcomeHeader(
+      greeting: 'Study Companion',
+      title: studentName,
+      instituteName: controller.orgName,
+      roleLabel: batchLabel,
+      accentColor: AppColors.primary,
+      avatarIcon: Icons.school_rounded,
+      avatarInitial: studentName,
+      unreadNoticeCount: controller.unreadNoticeCount,
+      onNoticesTap: () {
+        controller.markAllNoticesAsRead();
+        controller.switchTab(3);
       },
+      onProfileTap: () => controller.switchTab(4),
     );
   }
 
-  Widget _buildMetricCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+  Widget _buildPersonalStudyPass(BuildContext context) {
+    final pct = controller.attendancePercentage;
+    final totalAtt = controller.attendanceTotalCount;
+    final nextExam = controller.activeExams.isNotEmpty
+        ? controller.activeExams.first
+        : (controller.upcomingExams.isNotEmpty
+            ? controller.upcomingExams.first
+            : null);
+    final isLiveExam =
+        nextExam != null && nextExam.status.toLowerCase() == 'active';
+
+    return GlassCard(
+      enableBlur: true,
+      opacity: 0.90,
+      gradient: AppGradients.lavenderBlush,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
-                  title,
+                  'Personal Study Pass',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF64748B),
-                  ),
+                  style: AppTypography.titleMedium,
                 ),
               ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: color, size: 16),
+              StatusPillBadge(
+                label: 'Fee Due: ₹${controller.outstandingFeeAmount.toStringAsFixed(0)}',
+                icon: Icons.account_balance_wallet_outlined,
+                color: controller.outstandingFeeAmount > 0
+                    ? AppColors.warning
+                    : AppColors.success,
+                backgroundColor: controller.outstandingFeeAmount > 0
+                    ? AppColors.warningSoft
+                    : AppColors.successSoft,
               ),
             ],
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-            ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              AttendanceRingIndicator(
+                percentage: totalAtt > 0 ? pct : 0,
+                size: 74,
+                color: totalAtt > 0 ? AppColors.mintDark : AppColors.textMuted,
+                centerLabel: totalAtt > 0 ? '${pct.toStringAsFixed(0)}%' : '—',
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      totalAtt > 0
+                          ? 'Attendance: ${controller.attendancePresentCount}/$totalAtt days'
+                          : 'Attendance: No records yet',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (nextExam != null) ...[
+                      StatusPillBadge(
+                        label: isLiveExam ? 'LIVE EXAM NOW' : 'UPCOMING EXAM',
+                        icon: isLiveExam
+                            ? Icons.bolt_rounded
+                            : Icons.schedule_rounded,
+                        color: isLiveExam
+                            ? AppColors.mintDark
+                            : AppColors.primaryDark,
+                        backgroundColor: isLiveExam
+                            ? AppColors.mintSoft
+                            : AppColors.primarySoft,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nextExam.examName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.text,
+                        ),
+                      ),
+                    ] else
+                      const Text(
+                        'No upcoming exams scheduled right now.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 320) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: GlassButton(
+                        label: 'My QR',
+                        icon: Icons.qr_code_2_rounded,
+                        height: 44,
+                        onPressed: () =>
+                            Get.toNamed(AppRoutes.studentAttendanceQr),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GlassButton(
+                        label: isLiveExam ? 'Open Exam' : 'All Exams',
+                        icon: Icons.assignment_outlined,
+                        variant: GlassButtonVariant.secondary,
+                        height: 44,
+                        onPressed: () => controller.switchTab(1),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  GlassButton(
+                    label: 'My Attendance QR',
+                    icon: Icons.qr_code_2_rounded,
+                    expand: false,
+                    height: 44,
+                    onPressed: () =>
+                        Get.toNamed(AppRoutes.studentAttendanceQr),
+                  ),
+                  GlassButton(
+                    label: isLiveExam ? 'Open Live Exam' : 'View All Exams',
+                    icon: Icons.assignment_outlined,
+                    variant: GlassButtonVariant.secondary,
+                    expand: false,
+                    height: 44,
+                    onPressed: () => controller.switchTab(1),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -558,7 +596,7 @@ class _StudentHomeTab extends StatelessWidget {
             },
             style: ElevatedButton.styleFrom(
               visualDensity: VisualDensity.compact,
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
             ),
             child: const Text('Start'),
@@ -675,24 +713,64 @@ class _StudentHomeTab extends StatelessWidget {
                 'Present: $present / $total days',
                 style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
               ),
-              InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          StudentAttendanceDetailScreen(controller: controller),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () => Get.toNamed(AppRoutes.studentAttendanceQr),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.qr_code_2_rounded,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'My QR',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                },
-                child: const Text(
-                  'Details →',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StudentAttendanceDetailScreen(
+                            controller: controller,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text(
+                      'Details →',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:test_nest/core/utils/theme/theme.dart';
+import 'package:test_nest/core/widgets/glass_ui.dart';
 import 'package:test_nest/feature/domain/common/presentation/screen/login/controller/login_controller.dart';
 import 'package:test_nest/routes/app_routes.dart';
 
@@ -34,27 +35,15 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Consumer<LoginController>(
         builder: (context, controller, child) {
           final Color activeAccent = controller.isOwnerLogin
-              ? const Color(0xFF2563EB)
+              ? AppColors.primaryDark
               : (controller.isTeacherLogin
-                  ? const Color(0xFF0D9488)
-                  : const Color(0xFF7C3AED));
+                  ? AppColors.mintDark
+                  : AppColors.secondaryDark);
 
           final Gradient activeGradient = controller.isOwnerLogin
-              ? const LinearGradient(
-                  colors: [
-                    Color(0xFF1E3A8A),
-                    Color(0xFF2563EB),
-                    Color(0xFF3B82F6),
-                  ],
-                )
+              ? AppGradients.primary
               : (controller.isTeacherLogin
-                  ? const LinearGradient(
-                      colors: [
-                        Color(0xFF115E59),
-                        Color(0xFF0D9488),
-                        Color(0xFF14B8A6),
-                      ],
-                    )
+                  ? AppGradients.teacherHero
                   : AppGradients.student);
 
           final topPadding = MediaQuery.of(context).padding.top;
@@ -172,23 +161,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Elevated Main Form Card
-                          Container(
+                          // Elevated Frosted Glass Main Form Card
+                          GlassContainer(
+                            borderRadius: 28,
+                            opacity: 0.90,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 24.0,
-                              vertical: 30.0,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(color: AppColors.border),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: activeAccent.withOpacity(0.10),
-                                  blurRadius: 32,
-                                  offset: const Offset(0, 14),
-                                ),
-                              ],
+                              horizontal: 22.0,
+                              vertical: 26.0,
                             ),
                             child: Form(
                               key: _loginFormKey,
@@ -210,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           label: 'Owner',
                                           icon: Icons.admin_panel_settings_rounded,
                                           isSelected: controller.isOwnerLogin,
-                                          color: const Color(0xFF2563EB),
+                                          color: AppColors.primaryDark,
                                           onTap: () {
                                             if (!controller.isOwnerLogin) {
                                               controller.changeLoginToOwner();
@@ -221,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           label: 'Teacher',
                                           icon: Icons.cast_for_education_rounded,
                                           isSelected: controller.isTeacherLogin,
-                                          color: const Color(0xFF0D9488),
+                                          color: AppColors.mintDark,
                                           onTap: () {
                                             if (!controller.isTeacherLogin) {
                                               controller.changeLoginToTeacher();

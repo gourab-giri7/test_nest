@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test_nest/core/context/active_tenant_context.dart';
 import 'package:test_nest/feature/domain/student/data/models/student_data_model.dart';
@@ -9,6 +11,7 @@ import 'package:test_nest/model/batch_model.dart';
 import 'package:test_nest/model/exam_model.dart';
 import 'package:test_nest/model/fee_record_model.dart';
 import 'package:test_nest/model/notice_model.dart';
+import 'package:test_nest/routes/app_routes.dart';
 
 class StudentSubmissionResultItem {
   final String examId;
@@ -320,8 +323,35 @@ class StudentWorkspaceController extends ChangeNotifier {
           .doc(currentStudentUid)
           .snapshots()
           .listen(
-            (doc) {
+            (doc) async {
               final data = doc.data() ?? {};
+              final memberStatus =
+                  (data['status'] ?? 'active').toString().trim().toLowerCase();
+              if (doc.exists &&
+                  (memberStatus == 'suspended' || memberStatus == 'blocked')) {
+                _cancelSubscriptions();
+                try {
+                  await FirebaseAuth.instance.signOut();
+                } catch (_) {}
+                try {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('isLogined', false);
+                  await prefs.remove('role');
+                  await prefs.remove('studentData');
+                } catch (_) {}
+                tenantContext.clear();
+                if (Get.currentRoute != AppRoutes.login) {
+                  Get.offAllNamed(AppRoutes.login);
+                  Get.snackbar(
+                    'Account Blocked',
+                    'Your student account has been blocked by the Institute Owner.',
+                    backgroundColor: Colors.red.shade700,
+                    colorText: Colors.white,
+                    snackPosition: SnackPosition.TOP,
+                  );
+                }
+                return;
+              }
               final rawBatches = data['assignedBatchIds'];
               final assignedBatches = <String>[];
               if (rawBatches is List) {
@@ -466,8 +496,9 @@ class StudentWorkspaceController extends ChangeNotifier {
               .map((d) => ExamModel.fromJson(d.data()))
               .toList();
 
-          // Keep exams for enrolled batches (including multi-batch support)
+          // Keep published (non-draft) exams for enrolled batches (including multi-batch support)
           _exams = allExams.where((exam) {
+            if (exam.isDraft) return false;
             final b = exam.batch.trim().toLowerCase();
             if (batchNamesAndIds.contains(b) ||
                 batchNamesAndIds.contains(exam.batch.trim())) {
